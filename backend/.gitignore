@@ -1,0 +1,9 @@
+node_modules/
+.env
+*.log
+
+# Runtime data (not committed — generated as users upload)
+uploads/*
+!uploads/.gitkeep
+data/games.json
+data/threads.json
