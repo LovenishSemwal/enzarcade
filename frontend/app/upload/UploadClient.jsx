@@ -46,11 +46,11 @@ export default function UploadClient({ categories }) {
   };
 
   const publish = async () => {
-    if (!form.title.trim()) return showToast('Game title toh daal bhai!');
-    if (!form.desc.trim()) return showToast('Description toh daal!');
-    if (!form.dev.trim()) return showToast('Developer name daal!');
-    if (!cover) return showToast('Cover image select kr pehle');
-    if (!build) return showToast('Build file bhi daal (zip/exe)');
+    if (!form.title.trim()) return showToast('Please enter a game title');
+    if (!form.desc.trim()) return showToast('Please enter a description');
+    if (!form.dev.trim()) return showToast('Please enter a developer name');
+    if (!cover) return showToast('Please select a cover image');
+    if (!build) return showToast('Please attach a build file (.zip / .exe)');
 
     setSubmitting(true);
     try {
@@ -87,7 +87,7 @@ export default function UploadClient({ categories }) {
       </div>
       <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 32, marginBottom: 6 }}>Upload a new game</h1>
       <p style={{ color: 'var(--text-dim)', marginBottom: 24 }}>
-        Files backend pe save hoti hain (<code>backend/uploads/</code>), metadata <code>games.json</code> mei — no DB.
+        Files are saved on the server (<code>backend/uploads/</code>) and metadata is persisted to <code>games.json</code> — no database required.
       </p>
 
       <div className="form-section">
@@ -99,7 +99,7 @@ export default function UploadClient({ categories }) {
         </div>
         <div className="form-row">
           <label>Developer name <span className="req">*</span></label>
-          <input className="inp" value={form.dev} onChange={setF('dev')} placeholder="Tera / studio ka naam" />
+          <input className="inp" value={form.dev} onChange={setF('dev')} placeholder="Your name or studio name" />
         </div>
         <div className="form-row">
           <label>Short tagline</label>
@@ -113,7 +113,7 @@ export default function UploadClient({ categories }) {
 
       <div className="form-section">
         <h3>Media</h3>
-        <p className="hint">Cover + screenshots + build file — ye actually upload honge.</p>
+        <p className="hint">Cover image, screenshots, and build file — these are actually uploaded to the server.</p>
 
         <div className="form-row">
           <label>Cover image (960×540) <span className="req">*</span></label>

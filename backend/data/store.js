@@ -1,5 +1,5 @@
-// JSON file-based persistence — no DB needed for small scale.
-// Games aur threads yahan save hote hain, developers games se derive hote hain.
+// JSON file-based persistence — no database required at small scale.
+// Games and threads are saved here; developers are derived from games.
 
 const fs = require('fs');
 const path = require('path');

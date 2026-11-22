@@ -32,7 +32,7 @@ export default function DashboardClient({ games }) {
               <p>
                 {user
                   ? <>Welcome back, <b style={{ color: 'var(--primary-2)' }}>{user.name}</b> 👋</>
-                  : <>Login nahi hai — upload krne ke liye pehle login kar ya directly form se dev name daal.</>}
+                  : <>You are not logged in — log in before uploading, or enter a developer name directly in the upload form.</>}
               </p>
             </div>
             <button className="btn btn-primary" onClick={() => router.push('/upload')}>+ Upload New Game</button>
@@ -82,8 +82,8 @@ export default function DashboardClient({ games }) {
           ) : (
             <div className="empty" style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14 }}>
               <div className="em">🎮</div>
-              <b>{user ? 'Tune abhi koi game upload nahi kiya' : 'Platform pe koi game nahi hai'}</b><br />
-              <small>Upload button dabake pehla game daal.</small>
+              <b>{user ? "You haven't uploaded any games yet" : 'No games on the platform yet'}</b><br />
+              <small>Click the Upload button to publish your first game.</small>
             </div>
           )}
         </div>

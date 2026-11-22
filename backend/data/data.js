@@ -1,7 +1,7 @@
 // Static reference data only — platform-level content.
-// Actual games/developers/threads JSON files mei persist hote hain (see store.js).
+// Actual games, developers, and threads are persisted in JSON files (see store.js).
 
-// Jams platform-hosted events hain — ye enz team hi host karegi
+// Jams are platform-hosted events — only the Enz team hosts these
 const JAMS = [
   { id: 'enz-jam-1', title: 'Enz Winter Jam 2026', theme: 'Warmth', starts: '2026-12-01', ends: '2026-12-14', status: 'soon', entrants: 0, hostedBy: 'enzdevelopers', banner: 0, prize: '$5,000 + Featured', desc: 'Two weeks to make a cozy game around the theme of warmth.' },
   { id: 'enz-arcade-jam', title: 'Enz Arcade Classics Jam', theme: 'Pixel + Chiptune', starts: '2026-11-05', ends: '2026-11-19', status: 'live', entrants: 0, hostedBy: 'enzdevelopers', banner: 3, prize: '$2,500 + Dev kit', desc: 'Make a pixel-perfect arcade game with a chiptune soundtrack.' },

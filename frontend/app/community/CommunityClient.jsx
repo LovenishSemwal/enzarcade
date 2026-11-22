@@ -16,7 +16,7 @@ export default function CommunityClient({ threads, developers, upcomingJams }) {
       <div className="section-head">
         <div>
           <h2><span className="emoji">💬</span> Community</h2>
-          <p>Devlogs, tutorials, jam teams, showcases — sb kuch yahan.</p>
+          <p>Devlogs, tutorials, jam teams, and showcases — all in one place.</p>
         </div>
         <button className="btn btn-primary" onClick={() => showToast('Compose a new thread')}>+ New Thread</button>
       </div>

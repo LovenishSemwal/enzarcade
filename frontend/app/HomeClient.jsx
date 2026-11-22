@@ -16,8 +16,8 @@ export default function HomeClient({ games, jams, developers, categories, thread
   const EmptyGames = ({ msg }) => (
     <div className="empty" style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14 }}>
       <div className="em">🎮</div>
-      <b>{msg || 'Abhi koi game nahi hai yahaan'}</b><br />
-      <small>Pehla game tu upload kr — platform tera hai.</small>
+      <b>{msg || 'No games yet'}</b><br />
+      <small>Be the first to upload — the platform is yours.</small>
       <div style={{ marginTop: 14 }}>
         <button className="btn btn-primary" onClick={() => router.push('/upload')}>📤 Upload a Game</button>
       </div>
@@ -35,7 +35,7 @@ export default function HomeClient({ games, jams, developers, categories, thread
             </span>
             <h1>Where <span className="accent">indie games</span><br />come alive.</h1>
             <p className="lead">
-              Discover indie games from solo devs and small studios. Join game jams, ship your own build in minutes, aur ek passionate community ka hissa bno.
+              Discover indie games from solo developers and small studios. Join game jams, ship your own builds in minutes, and become part of a passionate community of creators.
             </p>
             <div className="hero-cta">
               <button className="btn btn-primary btn-lg" onClick={() => router.push('/upload')}>📤 Upload your game</button>

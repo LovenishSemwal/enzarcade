@@ -12,7 +12,7 @@ export default function Footer() {
               <span className="logo-mark">E</span>
               <span className="logo-text"><b>Enz Arcade</b><small>by enzdevelopers</small></span>
             </div>
-            <p>Indie games, game jams aur a community of passionate developers. Build, share aur play — sb kuch ek jagah par.</p>
+            <p>Indie games, game jams, and a community of passionate developers. Build, share, and play — all in one place.</p>
             <div className="footer-socials">
               <a className="icon-btn" href="#">𝕏</a>
               <a className="icon-btn" href="#">▶</a>
