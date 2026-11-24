@@ -1,57 +1,33 @@
-// API helper - talks to Express backend
+// Public read API, used by server components. Cached briefly to keep CPU low on shared hosting.
+import { API_URL } from './site';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
-export const API_ORIGIN = API_BASE.replace(/\/api\/?$/, '');
+const REVALIDATE = 30;
 
-async function request(path, options = {}) {
-  const url = `${API_BASE}${path}`;
-  const res = await fetch(url, {
-    ...options,
-    headers: {
-      ...(options.body && !(options.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
-      ...(options.headers || {}),
-    },
-    cache: 'no-store',
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: 'Request failed' }));
-    throw new Error(err.error || `HTTP ${res.status}`);
-  }
+async function get(path) {
+  const res = await fetch(`${API_URL}${path}`, { next: { revalidate: REVALIDATE } });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`API ${res.status} on ${path}`);
   return res.json();
 }
 
-// Resolve uploaded file URL (backend returns paths like /uploads/<id>/file.png)
-export const fileUrl = (p) => (p ? (p.startsWith('http') ? p : `${API_ORIGIN}${p}`) : null);
-
-// Games
-export const getGames = (params = {}) => {
-  const qs = new URLSearchParams(params).toString();
-  return request(`/games${qs ? '?' + qs : ''}`);
+const qs = (params) => {
+  const p = new URLSearchParams(Object.entries(params).filter(([, v]) => v));
+  const s = p.toString();
+  return s ? `?${s}` : '';
 };
-export const getGame = (id) => request(`/games/${id}`);
-export const publishGameJson = (data) =>
-  request('/games', { method: 'POST', body: JSON.stringify(data) });
 
-// Multipart upload — accepts FormData directly
-export const publishGame = (formData) =>
-  request('/games', { method: 'POST', body: formData });
-
-// Jams
-export const getJams = (params = {}) => {
-  const qs = new URLSearchParams(params).toString();
-  return request(`/jams${qs ? '?' + qs : ''}`);
-};
-export const getJam = (id) => request(`/jams/${id}`);
-
-// Developers
-export const getDevelopers = () => request('/developers');
-export const getDeveloper = (id) => request(`/developers/${id}`);
-
-// Misc
-export const getCategories = () => request('/categories');
-export const getThreads = (cat) => request(`/threads${cat ? '?cat=' + cat : ''}`);
-export const createThread = (data) =>
-  request('/threads', { method: 'POST', body: JSON.stringify(data) });
-export const getReviews = () => request('/reviews');
-export const login = (payload) =>
-  request('/auth/login', { method: 'POST', body: JSON.stringify(payload) });
+// Every getter degrades to an empty result if the API is down, so pages still render.
+export async function getGames(params = {}) {
+  try { return (await get(`/games${qs(params)}`)) || { total: 0, games: [] }; } catch { return { total: 0, games: [] }; }
+}
+export async function getGame(slug) {
+  try { return await get(`/games/${encodeURIComponent(slug)}`); } catch { return null; }
+}
+export async function getGenres() {
+  try { return (await get('/genres'))?.genres || []; } catch { return []; }
+}
+export async function getSettings() {
+  try {
+    return (await get('/settings')) || { adsEnabled: false };
+  } catch { return { adsEnabled: false }; }
+}

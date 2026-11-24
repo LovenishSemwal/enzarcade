@@ -17,13 +17,14 @@ dist/
 .env.production.local
 *.env
 
-# Backend uploaded files (user uploads)
-backend/uploads/*
-!backend/uploads/.gitkeep
 
 # Backend data files (runtime data)
-backend/data/games.json
-backend/data/threads.json
+# games.json, settings.json, backend/games and backend/uploads are content and are committed
+backend/data/plays.json
+backend/data/*.bak
+backend/data/*.tmp
+backend/uploads/_tmp/
+backend/totp-qr.png
 
 # Logs
 npm-debug.log*
@@ -39,6 +40,11 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+
+# Game files and downloads are always committed (Unity builds have a "Build" folder)
+!backend/games/**
+!backend/uploads/*/builds/
+!backend/uploads/*/builds/**
 
 # Misc
 .vercel

@@ -1,0 +1,37 @@
+[
+  {
+    "id": "0522a01c-125b-4180-8402-148a00f8daef",
+    "slug": "stunt-circuit",
+    "title": "Stunt Circuit",
+    "genre": "Racing",
+    "shortDescription": "A 3D arcade stunt racer. Hit ramps at speed, flip, spin and barrel roll to land the perfect run.",
+    "description": "Race a low-poly stunt car around short, fast tracks built for big air. Hit each ramp at speed, then use the air controls to flip, spin and barrel roll before you land.\n\nChase gold, silver and bronze times on every track, and pick up checkpoints so one bad landing does not end your run.",
+    "controls": "W A S D: drive\nSpace: handbrake and air roll\nBackspace: return to checkpoint\nR: restart\nEsc: pause\nM: mute",
+    "tags": [
+      "3d",
+      "stunts",
+      "cars",
+      "racing",
+      "physics"
+    ],
+    "orientation": "landscape",
+    "status": "published",
+    "featured": true,
+    "prerollAds": true,
+    "midrollAds": true,
+    "seoTitle": "",
+    "seoDescription": "",
+    "engine": "html5",
+    "cover": "/uploads/stunt-circuit/cover-1795558961436-64b39a.jpg",
+    "screenshots": [
+      "/uploads/stunt-circuit/shot-1795558961447-538f38.jpg",
+      "/uploads/stunt-circuit/shot-1795558961452-42efa4.jpg",
+      "/uploads/stunt-circuit/shot-1795558961456-b15ba2.jpg",
+      "/uploads/stunt-circuit/shot-1795558961459-c645b3.jpg"
+    ],
+    "builds": [],
+    "createdAt": "2026-11-24T16:04:05.826Z",
+    "updatedAt": "2026-11-24T22:22:41.431Z",
+    "video": "/uploads/stunt-circuit/video-1795558961464-d9dd86.mp4"
+  }
+]

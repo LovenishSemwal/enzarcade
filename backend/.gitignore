@@ -1,9 +1,10 @@
 node_modules/
 .env
 *.log
-
-# Runtime data (not committed — generated as users upload)
-uploads/*
-!uploads/.gitkeep
-data/games.json
-data/threads.json
+totp-qr.png
+# games.json, settings.json, games/ and uploads/ are content and are committed.
+# Runtime files are not.
+uploads/_tmp/
+data/plays.json
+data/*.bak
+data/*.tmp

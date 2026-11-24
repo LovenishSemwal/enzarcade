@@ -1,0 +1,53 @@
+/* Styles for the disabled admin. Import this from app/_admin/layout.jsx if the admin is restored.
+   It uses the previous theme variables (--sun, --pink, --panel-2, --mist, --chalk, --ink-2). */
+/* Admin */
+.admin-bar { background: var(--ink-2); border-bottom: 2px solid var(--panel); }
+.admin-bar .row { display: flex; align-items: center; gap: 22px; height: 64px; }
+.admin-bar nav { display: flex; gap: 4px; margin-left: 12px; }
+.admin-bar nav a { padding: 7px 14px; border-radius: var(--r-btn); color: var(--mist); font-weight: 600; }
+.admin-bar nav a:hover { background: var(--panel); color: var(--chalk); }
+.admin-bar nav a[aria-current='page'] { background: var(--sun); color: var(--sun-ink); }
+.admin-bar .right { margin-left: auto; display: flex; gap: 10px; }
+.login-box { max-width: 380px; margin: 14vh auto 0; background: var(--panel); border: 2px solid var(--line); border-radius: 20px; padding: 28px; display: grid; gap: 14px; }
+.field { display: grid; gap: 6px; }
+.field > label, .field > .label { font-weight: 700; font-size: 0.9rem; }
+.field .hint { color: var(--dim); font-size: 0.82rem; }
+.input, .textarea, .select {
+  width: 100%; padding: 10px 14px; border-radius: 12px; border: 2px solid var(--line); background: var(--ink-2); outline: none;
+}
+.input:focus, .textarea:focus, .select:focus { border-color: var(--sun); }
+.textarea { min-height: 120px; resize: vertical; line-height: 1.5; }
+.file { padding: 8px; }
+.form-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 24px; }
+.form-grid .full { grid-column: 1 / -1; }
+@media (max-width: 760px) { .form-grid { grid-template-columns: 1fr; } }
+.panel { background: var(--panel); border: 2px solid var(--line); border-radius: 20px; padding: 24px; }
+.panel + .panel { margin-top: 24px; }
+.panel h2 { font-size: 1.25rem; margin-bottom: 16px; }
+.check { display: flex; gap: 10px; align-items: center; }
+.check input { width: 20px; height: 20px; accent-color: var(--sun); }
+.alert { padding: 12px 16px; border-radius: 12px; font-weight: 600; }
+.alert.err { background: rgba(255, 122, 122, 0.14); border: 2px solid var(--danger); color: #ffb0b0; }
+.alert.ok { background: rgba(94, 224, 160, 0.12); border: 2px solid var(--ok); color: var(--ok); }
+.table { width: 100%; border-collapse: collapse; }
+.table th { text-align: left; font-size: 0.82rem; color: var(--dim); padding: 8px 12px; font-weight: 600; }
+.table td { padding: 12px; border-top: 2px solid var(--panel-2); vertical-align: middle; }
+.table .thumb { width: 96px; border-radius: 10px; aspect-ratio: 16 / 10; object-fit: cover; border: 2px solid var(--line); }
+.table .name b { font-family: var(--font-display); font-size: 1.05rem; display: block; }
+.table .name span { color: var(--dim); font-size: 0.85rem; }
+.table .acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 760px) { .table .hide-sm { display: none; } }
+.status { padding: 3px 12px; border-radius: var(--r-btn); font-size: 0.8rem; font-weight: 800; }
+.status.published { background: rgba(94, 224, 160, 0.18); color: var(--ok); }
+.status.draft { background: rgba(169, 178, 234, 0.18); color: var(--mist); }
+.progress { height: 10px; border-radius: 99px; background: var(--ink-2); overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--sun); transition: width 0.2s; }
+.thumbs { display: flex; gap: 12px; flex-wrap: wrap; }
+.thumbs figure { width: 150px; }
+.thumbs img { border-radius: 10px; border: 2px solid var(--line); aspect-ratio: 16 / 10; object-fit: cover; width: 100%; }
+.thumbs label { display: flex; gap: 6px; align-items: center; font-size: 0.82rem; margin-top: 4px; color: var(--mist); }
+.code { background: var(--ink); border: 2px solid var(--line); border-radius: 12px; padding: 14px; font-family: ui-monospace, Consolas, monospace; font-size: 0.82rem; overflow-x: auto; white-space: pre; color: var(--mist); }
+.preview-frame { width: 100%; aspect-ratio: 16 / 9; border: 2px solid var(--line); border-radius: 14px; background: #000; }
+.stack { display: grid; gap: 16px; }
+.row-between { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+

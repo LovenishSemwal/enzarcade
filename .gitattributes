@@ -1,0 +1,3 @@
+# Built games and uploads are shipped byte for byte; never convert line endings.
+backend/games/** -text
+backend/uploads/** -text

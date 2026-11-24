@@ -1,0 +1,20 @@
+{
+  "title": "My Game",
+  "slug": "my-game",
+  "genre": "Arcade",
+  "shortDescription": "One or two sentences, up to 160 characters. This is the search result snippet.",
+  "description": "First paragraph about the game.\n\nSecond paragraph.",
+  "controls": "Arrow keys: move\nSpace: jump",
+  "tags": ["arcade", "3d"],
+  "orientation": "landscape",
+  "status": "published",
+  "featured": false,
+  "prerollAds": true,
+  "midrollAds": true,
+  "seoTitle": "",
+  "seoDescription": "",
+  "zip": "my-game.zip",
+  "cover": "cover.jpg",
+  "screenshots": ["shot1.jpg", "shot2.jpg"],
+  "video": "gameplay.mp4"
+}

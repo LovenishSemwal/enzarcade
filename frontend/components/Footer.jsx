@@ -1,47 +1,40 @@
-'use client';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import BrandMark from './BrandMark';
+import { getGenres } from '@/lib/api';
 
-export default function Footer() {
-  const router = useRouter();
+export default async function Footer() {
+  const genres = (await getGenres()).filter((g) => g.count > 0).slice(0, 5);
   return (
-    <footer>
-      <div className="container">
+    <footer className="site-footer">
+      <div className="wrap">
         <div className="footer-grid">
-          <div className="footer-brand">
-            <div className="logo">
-              <span className="logo-mark">E</span>
-              <span className="logo-text"><b>Enz Arcade</b><small>by enzdevelopers</small></span>
-            </div>
-            <p>Indie games, game jams, and a community of passionate developers. Build, share, and play — all in one place.</p>
-            <div className="footer-socials">
-              <a className="icon-btn" href="#">𝕏</a>
-              <a className="icon-btn" href="#">▶</a>
-              <a className="icon-btn" href="#">💬</a>
-              <a className="icon-btn" href="#">📸</a>
-            </div>
+          <div>
+            <Link href="/" className="brand"><BrandMark />Enz Arcade</Link>
+            <p>Original games that run in your browser. Free to play, with nothing to install.</p>
           </div>
-          <div className="footer-col"><h5>Platform</h5>
-            <a onClick={() => router.push('/browse')}>Browse Games</a>
-            <a onClick={() => router.push('/jams')}>Game Jams</a>
-            <a onClick={() => router.push('/community')}>Community</a>
-            <a href="#">Blog</a>
-          </div>
-          <div className="footer-col"><h5>For Devs</h5>
-            <a onClick={() => router.push('/upload')}>Upload Game</a>
-            <a onClick={() => router.push('/dashboard')}>Dashboard</a>
-            <a href="#">Dev Docs</a><a href="#">API</a>
-          </div>
-          <div className="footer-col"><h5>Company</h5>
-            <a href="#">About</a><a href="#">Careers</a><a href="#">Press</a><a href="#">Contact</a>
-          </div>
-          <div className="footer-col"><h5>Legal</h5>
-            <a href="#">Terms</a><a href="#">Privacy</a><a href="#">Cookies</a><a href="#">DMCA</a>
-          </div>
+          <nav aria-label="Play">
+            <h2>Play</h2>
+            <ul>
+              <li><Link href="/games">All games</Link></li>
+              {genres.map((g) => <li key={g.slug}><Link href={`/games/${g.slug}`}>{g.name} games</Link></li>)}
+            </ul>
+          </nav>
+          <nav aria-label="Company">
+            <h2>Enz Arcade</h2>
+            <ul>
+              <li><Link href="/about">About</Link></li>
+              <li><Link href="/contact">Contact</Link></li>
+            </ul>
+          </nav>
+          <nav aria-label="Legal">
+            <h2>Legal</h2>
+            <ul>
+              <li><Link href="/privacy">Privacy</Link></li>
+              <li><Link href="/terms">Terms</Link></li>
+            </ul>
+          </nav>
         </div>
-        <div className="footer-bot">
-          <span>© 2026 enzdevelopers. Made with ♥ for indie creators.</span>
-          <span>v1.0 • All systems operational 🟢</span>
-        </div>
+        <p className="footer-base">© {new Date().getFullYear()} Enz Arcade</p>
       </div>
     </footer>
   );
