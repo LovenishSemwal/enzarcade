@@ -1,0 +1,276 @@
+# Where each file in assets/ and vendor/ came from, one entry per file. The field names are the
+# provenance record's, so the entries carry over when the game grows.
+# - path: assets/hit.wav      # relative to this game's folder
+#   origin: ai                # ai | bought | cc0 | you | outsourced | template | plugin | licensed | code | unknown
+#   tool: "what made or fetched it: the generator, or the script for code"
+#   model: "the model ID, when a model made it or an AI wrote its code"
+#   source: {vendor: "who made or sold it", product: "its name", url: "where from"}   # a download
+#   licence: {id: CC0-1.0}    # a download: the SPDX id where one exists
+#   date: 2026-01-31
+#   ships: true               # false for a file only the build uses
+#   placeholder: true         # until it is replaced; leave the line out otherwise
+
+- path: vendor/three.js
+  origin: licensed
+  source: {product: three.js, version: "0.186.1", url: https://threejs.org}
+  licence: {id: MIT}
+  tool: "copied from Crane City (esbuild 0.28.2 bundle, one plain script)"
+  date: 2026-11-26
+  ships: true
+
+- path: vendor/fonts/Fredoka-SemiBold.ttf
+  origin: licensed
+  source: {vendor: "The Fredoka Project Authors", product: "Fredoka SemiBold", url: https://github.com/hafontia/Fredoka-One}
+  licence: {id: OFL-1.1}
+  tool: "copied from Crane City"
+  date: 2026-11-26
+  ships: true
+
+- path: vendor/fonts/Fredoka-OFL.txt
+  origin: licensed
+  source: {vendor: "The Fredoka Project Authors", product: "Fredoka licence text", url: https://github.com/hafontia/Fredoka-One}
+  licence: {id: OFL-1.1}
+  tool: "copied with the font"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/bell.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Impact Sounds", url: https://kenney.nl/assets/impact-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/boost.mp3
+  origin: cc0
+  source: {vendor: "qubodup", product: "Whoosh", url: https://freesound.org/people/qubodup/sounds/60013/}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/box1.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Impact Sounds", url: https://kenney.nl/assets/impact-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/box2.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Impact Sounds", url: https://kenney.nl/assets/impact-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/bump.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Impact Sounds", url: https://kenney.nl/assets/impact-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/buy.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Interface Sounds", url: https://kenney.nl/assets/interface-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/buzz.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Interface Sounds", url: https://kenney.nl/assets/interface-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/clank.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Impact Sounds", url: https://kenney.nl/assets/impact-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/click.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Interface Sounds", url: https://kenney.nl/assets/interface-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/coin.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Interface Sounds", url: https://kenney.nl/assets/interface-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/cone1.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Impact Sounds", url: https://kenney.nl/assets/impact-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/cone2.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Impact Sounds", url: https://kenney.nl/assets/impact-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/confirm.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Interface Sounds", url: https://kenney.nl/assets/interface-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/crash.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Impact Sounds", url: https://kenney.nl/assets/impact-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/drift.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Interface Sounds", url: https://kenney.nl/assets/interface-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/engine.mp3
+  origin: cc0
+  source: {vendor: "domasx2", product: "Racing car engine sound loops", url: https://opengameart.org/content/racing-car-engine-sound-loops}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/fail.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Interface Sounds", url: https://kenney.nl/assets/interface-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/finish.mp3
+  origin: cc0
+  source: {vendor: "Kenney; qubodup", product: "Digital Audio threeTone2 + Short Crowd Cheer 2", url: https://freesound.org/people/qubodup/sounds/182572/}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/go.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Interface Sounds", url: https://kenney.nl/assets/interface-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/lost.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Interface Sounds", url: https://kenney.nl/assets/interface-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/music-drive.mp3
+  origin: cc0
+  source: {vendor: "G_P", product: "Electro Swing type", url: https://opengameart.org/content/electro-swing-type}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/music-garage.mp3
+  origin: cc0
+  source: {vendor: "iamoneabe", product: "Funky Menu Loop", url: https://opengameart.org/content/funky-menu-loop}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/parcel1.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Impact Sounds", url: https://kenney.nl/assets/impact-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/parcel2.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Impact Sounds", url: https://kenney.nl/assets/impact-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/record.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Music Jingles", url: https://kenney.nl/assets/music-jingles}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/reload.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Interface Sounds", url: https://kenney.nl/assets/interface-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/skid.mp3
+  origin: cc0
+  source: {vendor: "audible-edge", product: "Chrysler LHS tire squeal 02", url: https://freesound.org/people/audible-edge/sounds/71737/}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/tick.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Interface Sounds", url: https://kenney.nl/assets/interface-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/warn.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Interface Sounds", url: https://kenney.nl/assets/interface-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/CREDITS.md
+  origin: code
+  source: {vendor: "this game"}
+  licence: {id: CC0-1.0}
+  tool: "credits list written with the game"
+  model: claude-sonnet-5-5
+  date: 2026-11-26
+  ships: true

@@ -255,6 +255,16 @@ h3 { font-size: 1.5rem; }
 .stage.immersive { position: fixed; inset: 0; z-index: 70; width: 100%; height: 100%; height: 100dvh; min-width: 0; aspect-ratio: auto; border-radius: 0; }
 .stage-exit { position: absolute; z-index: 3; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); background: rgba(9, 13, 22, 0.75); }
 .stage-exit:active { transform: translateX(-50%); }
+/* Landscape games keep their HUD along the top edge: the exit sits on the left edge, halfway down. */
+.stage.immersive:not(.portrait) .stage-exit, .stage.immersive:not(.portrait) .stage-exit:active { top: 50%; left: max(8px, env(safe-area-inset-left)); transform: translateY(-50%); padding-inline: 12px; opacity: 0.85; }
+/* Landscape games on a phone held upright: ask to turn it (Android also turns by itself, see GamePlayer). */
+.stage-rotate { display: none; }
+@media (orientation: portrait) {
+  .stage.immersive:not(.portrait) .stage-rotate { display: flex; position: absolute; inset: 0; z-index: 2; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: rgba(9, 13, 22, 0.92); color: #fff; font-size: 1.15rem; font-weight: 600; }
+  .stage-rotate svg { width: 64px; height: 64px; animation: stage-turn 1.8s ease-in-out infinite; }
+}
+@keyframes stage-turn { 0%, 25% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+@media (prefers-reduced-motion: reduce) { .stage-rotate svg { animation: none; transform: rotate(-90deg); } }
 
 /* The hero video is a trailer with its own large titles in the middle of the frame,
    so the page headline stays compact along the bottom. */

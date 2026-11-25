@@ -1,0 +1,250 @@
+# Where each file in assets/ and vendor/ came from, one entry per file. The field names are the
+# provenance record's, so the entries carry over when the game grows.
+# - path: assets/hit.wav      # relative to this game's folder
+#   origin: ai                # ai | bought | cc0 | you | outsourced | template | plugin | licensed | code | unknown
+#   tool: "what made or fetched it: the generator, or the script for code"
+#   model: "the model ID, when a model made it or an AI wrote its code"
+#   source: {vendor: "who made or sold it", product: "its name", url: "where from"}   # a download
+#   licence: {id: CC0-1.0}    # a download: the SPDX id where one exists
+#   date: 2026-01-31
+#   ships: true               # false for a file only the build uses
+#   placeholder: true         # until it is replaced; leave the line out otherwise
+- path: vendor/three.js
+  origin: licensed
+  source: {product: three.js, version: "0.186.1", url: https://threejs.org}
+  licence: {id: MIT}
+  tool: "esbuild 0.28.2, one plain script for play from a file"
+  date: 2026-11-25
+  ships: true
+
+- path: vendor/fonts/Fredoka-SemiBold.ttf
+  origin: licensed
+  source: {vendor: "The Fredoka Project Authors", product: "Fredoka SemiBold", url: https://github.com/hafontia/Fredoka-One}
+  licence: {id: OFL-1.1}
+  tool: "copied from rocket-evolution-web/public/fonts"
+  date: 2026-11-26
+  ships: true
+
+- path: vendor/fonts/Fredoka-OFL.txt
+  origin: licensed
+  source: {vendor: "The Fredoka Project Authors", product: "Fredoka licence text", url: https://github.com/hafontia/Fredoka-One}
+  licence: {id: OFL-1.1}
+  tool: "copied with the font"
+  date: 2026-11-26
+  ships: true
+
+- path: assets/audio/alarm.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Interface Sounds", url: https://kenney.nl/assets/interface-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/bigboom.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Sci-fi Sounds", url: https://kenney.nl/assets/sci-fi-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/boom1.mp3
+  origin: cc0
+  source: {vendor: "rubberduck", product: "25 CC0 bang / firework SFX", url: https://opengameart.org/content/25-cc0-bang-firework-sfx}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/boom2.mp3
+  origin: cc0
+  source: {vendor: "rubberduck", product: "25 CC0 bang / firework SFX", url: https://opengameart.org/content/25-cc0-bang-firework-sfx}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/boom3.mp3
+  origin: cc0
+  source: {vendor: "rubberduck", product: "25 CC0 bang / firework SFX", url: https://opengameart.org/content/25-cc0-bang-firework-sfx}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/buzz.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Interface Sounds", url: https://kenney.nl/assets/interface-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/cannon1.mp3
+  origin: cc0
+  source: {vendor: "Thimras", product: "Cannon fire", url: https://opengameart.org/content/cannon-fire}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/cannon2.mp3
+  origin: cc0
+  source: {vendor: "rubberduck", product: "25 CC0 bang / firework SFX", url: https://opengameart.org/content/25-cc0-bang-firework-sfx}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/click.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Interface Sounds", url: https://kenney.nl/assets/interface-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/coin.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Interface Sounds", url: https://kenney.nl/assets/interface-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/engine.mp3
+  origin: cc0
+  source: {vendor: "Spring Spring", product: "Steamboat engine sound", url: https://opengameart.org/content/steamboat-engine-sound}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/flak1.mp3
+  origin: cc0
+  source: {vendor: "rubberduck", product: "25 CC0 bang / firework SFX", url: https://opengameart.org/content/25-cc0-bang-firework-sfx}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/flak2.mp3
+  origin: cc0
+  source: {vendor: "rubberduck", product: "25 CC0 bang / firework SFX", url: https://opengameart.org/content/25-cc0-bang-firework-sfx}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/gat1.mp3
+  origin: cc0
+  source: {vendor: "Tabasco", product: "Gunshot Sounds", url: https://opengameart.org/content/gunshot-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/gat2.mp3
+  origin: cc0
+  source: {vendor: "Tabasco", product: "Gunshot Sounds", url: https://opengameart.org/content/gunshot-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/gat3.mp3
+  origin: cc0
+  source: {vendor: "Tabasco", product: "Gunshot Sounds", url: https://opengameart.org/content/gunshot-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/horn.mp3
+  origin: cc0
+  source: {vendor: "bart", product: "Steam whistle", url: https://opengameart.org/node/5258}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/hurt1.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Impact Sounds", url: https://kenney.nl/assets/impact-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/hurt2.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Impact Sounds", url: https://kenney.nl/assets/impact-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/hurt3.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Impact Sounds", url: https://kenney.nl/assets/impact-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/level.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Music Jingles", url: https://kenney.nl/assets/music-jingles}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/music-depot.mp3
+  origin: cc0
+  source: {vendor: "iamoneabe", product: "Funky Menu Loop", url: https://opengameart.org/content/funky-menu-loop}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/music-run.mp3
+  origin: cc0
+  source: {vendor: "OpenGameArt pack", product: "12 indie game music loops", url: https://opengameart.org/content/12-music-loops}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/plane.mp3
+  origin: cc0
+  source: {vendor: "qubodup", product: "Whoosh", url: https://freesound.org/people/qubodup/sounds/60013/}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/repair1.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Impact Sounds", url: https://kenney.nl/assets/impact-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/repair2.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Impact Sounds", url: https://kenney.nl/assets/impact-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/shock.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Sci-fi Sounds", url: https://kenney.nl/assets/sci-fi-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/station.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Music Jingles", url: https://kenney.nl/assets/music-jingles}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/tesla.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Sci-fi Sounds", url: https://kenney.nl/assets/sci-fi-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/wreck.mp3
+  origin: cc0
+  source: {vendor: "Kenney", product: "Sci-fi Sounds", url: https://kenney.nl/assets/sci-fi-sounds}
+  licence: {id: CC0-1.0}
+  tool: "ffmpeg trim, fade, mono, level (audio-src/make-audio.sh)"
+  date: 2026-11-26
+  ships: true
+- path: assets/audio/CREDITS.md
+  origin: you
+  tool: "credits for the CC0 sounds"
+  date: 2026-11-26
+  ships: true

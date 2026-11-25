@@ -1,0 +1,1077 @@
+<!doctype html>
+<!-- PROTOTYPE - NOT FOR PRODUCTION -->
+<!-- Question: is timing the drop fun enough to want one more tower to grow the city? -->
+<!-- Date: 2026-11-26 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Crane City</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #9cc8e6; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  body { font-variant-numeric: tabular-nums; }
+  #stage { position: relative; margin: 0 auto; }
+  #stage canvas { position: absolute; left: 0; top: 0; display: block; }
+  @font-face { font-family: "Fredoka"; src: url("vendor/fonts/Fredoka-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: block; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="world"></canvas><canvas id="game"></canvas></div>
+<script src="vendor/three.js"></script>
+<script src="config.js"></script>
+<script src="models.js"></script>
+<script>
+'use strict';
+// ---- Built to be checked ----------------------------------------------------------------
+const params = new URLSearchParams(location.search);
+const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.speed is CONFIG.speed.value
+const STEP = 1 / 60;            // simulation step in seconds; motion is per second, never per frame
+const W = 720, H = 1280;        // logical size of the HUD: portrait
+const PIXEL = false;
+const FONT = '"Fredoka", "Trebuchet MS", "Segoe UI", Arial, sans-serif';
+if (document.fonts) document.fonts.load('600 20px Fredoka');
+const TITLE = 'Crane City';
+const CONTROLS = ['Tap, click or Space: drop the floor', 'P: pause', 'M: mute'];
+const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
+const CHEAP = params.get('render') === 'cheap'; // a headless shot or check: 3D draws cheap; players never see it
+let seed;
+function rng() { // mulberry32; every gameplay random call reads this, never Math.random
+  seed = (seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+let vseed = 977; // looks only (dust, confetti, scenery): its own stream, so gameplay stays the same
+function vr() { vseed = (vseed + 0x6D2B79F5) | 0; let t = Math.imul(vseed ^ (vseed >>> 15), vseed | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+const events = []; // window.game.events: anything the game wants a run to see
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = k => k * k * (3 - 2 * k);
+const fmt = n => Math.round(n).toLocaleString('en-US');
+
+// ---- Screen: a portrait stage, the 3D world under a 2D HUD ---------------------------------
+const stage = document.getElementById('stage');
+const worldCanvas = document.getElementById('world');
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const T = THREE, MOD = window.MODELS;
+const renderer = new T.WebGLRenderer({ canvas: worldCanvas, antialias: !CHEAP });
+renderer.shadowMap.enabled = !CHEAP; renderer.shadowMap.type = T.PCFShadowMap;
+const camera = new T.PerspectiveCamera(50, W / H, 0.5, 900);
+function fit() { // fills the window at 9:16 at any size and pixel ratio
+  const k = Math.min(innerWidth / W, innerHeight / H);
+  const cw = Math.round(W * k), ch = Math.round(H * k);
+  stage.style.width = cw + 'px'; stage.style.height = ch + 'px';
+  stage.style.marginTop = Math.max(0, Math.floor((innerHeight - ch) / 2)) + 'px';
+  const r = k * (devicePixelRatio || 1);
+  canvas.width = Math.round(W * r); canvas.height = Math.round(H * r);
+  canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
+  ctx.setTransform(r, 0, 0, r, 0, 0);
+  renderer.setPixelRatio(CHEAP ? 0.5 : Math.min(2, devicePixelRatio || 1));
+  renderer.setSize(cw, ch, false);
+  worldCanvas.style.width = cw + 'px'; worldCanvas.style.height = ch + 'px';
+}
+addEventListener('resize', fit); fit();
+function text(s, x, y, size, c, align = 'center', weight = 'bold', outline = 0) {
+  ctx.font = `${weight} ${size}px ${FONT}`; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  if (outline) { ctx.lineJoin = 'round'; ctx.lineWidth = outline; ctx.strokeStyle = 'rgba(30,20,10,0.85)'; ctx.strokeText(s, x, y); }
+  ctx.fillStyle = c; ctx.fillText(s, x, y);
+}
+
+// ---- Input: keys by position, taps on HUD buttons; a tap anywhere else drops the floor ----
+const down = new Set(), hit = new Set();
+const pressed = code => hit.has(code);
+const taps = [];
+addEventListener('keydown', e => {
+  startAudio();
+  if (!e.repeat) { down.add(e.code); hit.add(e.code); }
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+});
+addEventListener('keyup', e => down.delete(e.code));
+function toHud(e) { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+canvas.addEventListener('pointerdown', e => { startAudio(); taps.push(toHud(e)); e.preventDefault(); });
+addEventListener('blur', () => down.clear());
+let buttons = []; // rebuilt by each draw: {x, y, w, h, fn}
+function button(x, y, w, h, fn) { buttons.push({ x, y, w, h, fn }); }
+function takeTaps(onOpen) { // the topmost button under each tap runs; a tap on no button goes to onOpen
+  while (taps.length) {
+    const t = taps.shift(); let used = false;
+    for (let i = buttons.length - 1; i >= 0; i--) {
+      const b = buttons[i];
+      if (t.x >= b.x && t.x <= b.x + b.w && t.y >= b.y && t.y <= b.y + b.h) { b.fn(); used = true; break; }
+    }
+    if (!used && onOpen) onOpen(t);
+  }
+}
+
+// ---- Audio: CC0 recordings (assets/audio/CREDITS.md), started on first input, mute on M --------
+const SOUND_FILES = { whoosh: 1, land: 3, thud: 2, bell: 1, perfect: 1, crash: 2, glass: 1, clank: 1, tick: 1, click: 1, buzz: 1, lose: 1, confirm: 1, topped: 1, record: 1, unlock: 1 };
+const SOUND_VOL = { whoosh: 0.35, land: 0.7, thud: 0.8, bell: 0.45, perfect: 0.55, crash: 0.8, glass: 0.45, clank: 0.5, tick: 0.25, click: 0.5, buzz: 0.45, lose: 0.55, confirm: 0.5, topped: 0.8, record: 0.7, unlock: 0.7 };
+const SOUND_GAP = { tick: 0.05, land: 0.05, crash: 0.1 };
+const VARY = new Set(['land', 'thud', 'crash', 'glass', 'clank', 'whoosh']);
+const soundNames = [];
+for (const [k, n] of Object.entries(SOUND_FILES)) for (let i = 1; i <= n; i++) soundNames.push(n === 1 ? k : k + i);
+const soundUrl = n => `assets/audio/${n}.mp3`;
+const rawSounds = {};
+const soundsFetched = location.protocol === 'file:' ? Promise.resolve(false)
+  : Promise.all(soundNames.map(n => fetch(soundUrl(n)).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(n)))).then(b => { rawSounds[n] = b; }))).then(() => true, () => false);
+let audio = null, muted = false;
+const buffers = {}, elements = {}, lastSfx = {}, music = {};
+let voices = 0;
+function startAudio() {
+  if (!audio) {
+    const ac = window.GAME_AUDIO || new (window.AudioContext || window.webkitAudioContext)(); // a check may inject one
+    const out = ac.createGain(); out.gain.value = muted ? 0 : tune.volume;
+    out.connect(ac.destination); audio = { ac, out, mode: 'loading' };
+    const useElements = () => { for (const n of soundNames) { const el = new Audio(soundUrl(n)); el.preload = 'auto'; elements[n] = el; } audio.mode = 'elements'; };
+    soundsFetched.then(ok => {
+      if (!ok) { useElements(); return; }
+      Promise.all(soundNames.map(n => ac.decodeAudioData(rawSounds[n].slice(0)).then(b => { buffers[n] = b; }))).then(() => { audio.mode = 'buffers'; }, useElements);
+    });
+    for (const k of ['city', 'build']) { const el = new Audio(soundUrl('music-' + k)); el.loop = true; el.preload = 'auto'; el.volume = 0; music[k] = el; }
+  }
+  if (audio.ac.state === 'suspended') audio.ac.resume();
+  updateMusic();
+}
+function play(file, { vol = 1, rate = 1, delay = 0 } = {}) {
+  if (!audio || muted) return;
+  if (audio.mode === 'buffers') {
+    const b = buffers[file]; if (!b || voices > 24) return;
+    const ac = audio.ac, src = ac.createBufferSource(), g = ac.createGain();
+    src.buffer = b; src.playbackRate.value = rate; g.gain.value = vol;
+    src.connect(g).connect(audio.out); voices++; src.onended = () => { voices--; };
+    src.start(ac.currentTime + delay);
+  } else if (audio.mode === 'elements') {
+    const el = elements[file]; if (!el) return;
+    const go = () => { const c = el.cloneNode(); c.volume = clamp(vol * tune.volume, 0, 1); c.preservesPitch = false; c.playbackRate = rate; c.play().catch(() => {}); };
+    delay ? setTimeout(go, delay * 1000) : go();
+  }
+}
+function sfx(name, { vol = 1, rate = 0, delay = 0 } = {}) {
+  if (!audio || muted || audio.mode === 'loading') return;
+  const now = clock.now(), gap = SOUND_GAP[name] || 0;
+  if (lastSfx[name] && now - lastSfx[name] < gap && !delay) return;
+  lastSfx[name] = now;
+  const r = rate || (VARY.has(name) ? 0.92 + vr() * 0.16 : 1), n = SOUND_FILES[name]; if (!n) return;
+  play(n === 1 ? name : name + (1 + Math.floor(vr() * n)), { vol: vol * (SOUND_VOL[name] || 0.5), rate: r, delay });
+}
+function updateMusic() { // the city tune on the city screen, the build tune while building
+  if (!audio || !music.city) return;
+  const want = scene === 'play' || scene === 'pause' ? 'build' : 'city', hidden = document.visibilityState === 'hidden';
+  for (const [k, el] of Object.entries(music)) {
+    const on = k === want && !muted && !hidden;
+    el.volume = on ? clamp(tune.musicVolume * (scene === 'pause' ? 0.4 : 1), 0, 1) : 0;
+    if (on && el.paused) el.play().catch(() => {});
+    if (!on && !el.paused) el.pause();
+  }
+}
+function setMuted(m) { muted = m; if (audio) audio.out.gain.value = m ? 0 : tune.volume; updateMusic(); }
+addEventListener('tune', () => setMuted(muted));
+document.addEventListener('visibilitychange', () => updateMusic());
+
+// ---- Styles and unlocks ---------------------------------------------------------------------
+const STYLE_LIST = [
+  { id: 'brick', w: 6.0, mul: 1, note: 'Wide floors' },
+  { id: 'glass', w: 5.6, mul: 1.25, note: 'Narrower floors' },
+  { id: 'deco', w: 5.2, mul: 1.5, note: 'Narrow floors' },
+  { id: 'golden', w: 4.8, mul: 2, note: 'Slim floors' },
+];
+const STYLE = Object.fromEntries(STYLE_LIST.map(s => [s.id, s]));
+const MILESTONES = [
+  { pop: 150, id: 'traffic', name: 'Traffic', what: 'Cars drive your streets' },
+  { pop: 400, id: 'trees', name: 'Street Trees', what: 'Trees line the avenues' },
+  { pop: 1000, id: 'glass', name: 'Glass Offices', what: 'A new tower style: x1.25 residents' },
+  { pop: 2000, id: 'fountain', name: 'Fountain Plaza', what: 'A plaza with a fountain' },
+  { pop: 3500, id: 'deco', name: 'Art-Deco Hotel', what: 'A new tower style: x1.5 residents' },
+  { pop: 5000, id: 'park', name: 'City Park', what: 'A park with benches and flowers' },
+  { pop: 7500, id: 'golden', name: 'Golden Spire', what: 'A new tower style: x2 residents' },
+];
+// the city's population, counting the residents of a tower still being built: unlocks happen the moment you pass them
+const livePop = () => save.pop + (state && !state.banked && (scene === 'play' || scene === 'pause') ? state.res : 0);
+const has = id => id === 'brick' || MILESTONES.some(m => m.id === id && livePop() >= m.pop);
+const nextMilestone = () => MILESTONES.find(m => livePop() < m.pop);
+const prevMilestonePop = () => [...MILESTONES].reverse().find(x => x.pop <= livePop())?.pop || 0;
+
+// ---- Saved between visits: population and every tower built (this browser only) -----------
+const SAVE_KEY = 'crane-city-save-v1';
+function loadSave() {
+  const base = { pop: 0, towers: [], best: 0, bestCombo: 0, runs: 0, perfects: 0, style: 'brick' };
+  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) return { ...base, ...s, towers: Array.isArray(s.towers) ? s.towers : [] }; } catch (e) { /* private mode */ }
+  return base;
+}
+let save = loadSave();
+function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* private mode */ } }
+addEventListener('pagehide', () => { if ((scene === 'play' || scene === 'pause') && state.floors.length) bankRun(false); persist(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { persist(); if (scene === 'play') scene = 'pause'; } });
+
+// ---- The city layout: lots in a grid along avenues ------------------------------------------
+const LOT_X = 13, LOT_Z = 17;
+const LOTS = [];
+for (let row = 0; row < 14; row++) for (let col = -3; col <= 3; col++) LOTS.push({ col, row, k: row * 1.35 + Math.abs(col) + (col < 0 ? 0.1 : 0) });
+LOTS.sort((a, b) => a.k - b.k);
+// rows grow towards the camera, so finished towers always stand behind the one being built
+function lotPos(i) { const L = LOTS[Math.min(i, LOTS.length - 1)]; return { x: L.col * LOT_X, z: L.row * LOT_Z }; }
+
+// ---- The 3D world ---------------------------------------------------------------------------
+const world = new T.Scene();
+(function sky() {
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, '#2f86c8'); g.addColorStop(0.5, '#72b6e4'); g.addColorStop(0.85, '#cfe6f2'); g.addColorStop(1, '#f3e9d6');
+  x.fillStyle = g; x.fillRect(0, 0, 4, 256);
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; world.background = t;
+})();
+world.fog = new T.Fog(0xcfe3ef, 180, 780);
+world.add(new T.HemisphereLight(0xeaf4ff, 0x8a9a6a, 1.35));
+const sun = new T.DirectionalLight(0xfff1d6, 2.4);
+sun.castShadow = !CHEAP; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 45, bottom: -45, near: 1, far: 260 });
+sun.shadow.bias = -0.0005; world.add(sun); world.add(sun.target);
+// ground, avenues, streets, lane marks
+const ground = new T.Mesh(new T.PlaneGeometry(1400, 1400), new T.MeshLambertMaterial({ color: 0x8fb86c }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; world.add(ground);
+const cityBase = new T.Group(); world.add(cityBase);
+(function streets() {
+  const p = new MOD.Parts(), dash = new MOD.Parts();
+  const x0 = -3.5 * LOT_X - 8, x1 = 3.5 * LOT_X + 8, zb = -LOT_Z / 2 - 8, zf = 13.5 * LOT_Z + 8;
+  p.box(x1 - x0 + 20, 0.04, zf - zb + 30, 0xc9c3b6, (x0 + x1) / 2, 0.02, (zf + zb) / 2 - 4); // pavement
+  for (let r = -1; r < 14; r++) { // avenues along x
+    const z = r * LOT_Z + LOT_Z / 2;
+    p.box(x1 - x0 + 20, 0.06, 5.2, MOD.PAL.asphalt, (x0 + x1) / 2, 0.05, z);
+    for (let x = x0 - 8; x < x1 + 8; x += 4) dash.box(1.8, 0.02, 0.18, 0xf2f2ea, x, 0.09, z);
+  }
+  for (let c = -4; c <= 3; c++) { // streets along z
+    const x = c * LOT_X + LOT_X / 2;
+    p.box(4.2, 0.065, zf - zb + 30, MOD.PAL.asphalt, x, 0.052, (zf + zb) / 2 - 4);
+  }
+  for (const L of LOTS) { const x = L.col * LOT_X, z = L.row * LOT_Z; p.box(9.8, 0.14, 10.8, 0xbdb8ae, x, 0.07, z); p.box(9.2, 0.16, 10.2, MOD.PAL.grass, x, 0.08, z); }
+  cityBase.add(MOD.mesh(p.build(), MOD.MAT.body, false)); cityBase.add(MOD.mesh(dash.build(), MOD.MAT.body, false));
+  // round the edge: a hazy skyline, low hills, and woods on the outskirts
+  let fs = 1313; const fr = () => { fs = (fs + 0x6D2B79F5) | 0; let t = Math.imul(fs ^ (fs >>> 15), fs | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const cz = 6 * LOT_Z;
+  world.add(new T.Mesh(MOD.skylineParts(fr, 90, 330, 420, cz).build(), MOD.MAT.far));
+  world.add(new T.Mesh(MOD.hillsParts(fr, 26, 470, cz).build(), MOD.MAT.hills));
+  const woods = new MOD.Parts();
+  for (let i = 0; i < 260; i++) {
+    const a = fr() * Math.PI * 2, r = 70 + Math.pow(fr(), 0.8) * 200, x = Math.cos(a) * r * 1.2, z = Math.sin(a) * r + cz;
+    if (Math.abs(x) < 3.5 * LOT_X + 22 && z > -LOT_Z - 14 && z < 14 * LOT_Z + 10) continue; // keep the city clear
+    const t = MOD.tree(fr); for (const g of t.list) { g.scale(1.6, 1.6, 1.6); g.translate(x, 0, z); } woods.list.push(...t.list);
+  }
+  world.add(MOD.mesh(woods.build(), MOD.MAT.body, false));
+})();
+const clouds = [];
+for (let i = 0; i < 16; i++) { const c = MOD.cloud(vr); const a = vr() * Math.PI * 2, r = 120 + vr() * 220; c.position.set(Math.cos(a) * r, 70 + vr() * 80, Math.sin(a) * r + 6 * LOT_Z); c.scale.setScalar(2.4 + vr() * 2.2); c.rotation.y = vr() * Math.PI; world.add(c); clouds.push(c); }
+
+// The city: every saved tower, drawn with one instanced mesh per part kind
+const cityGroup = new T.Group(); world.add(cityGroup);
+// the city's own materials: while you build they take a soft blue haze, so your tower reads in front
+const CITY_MAT = { body: MOD.MAT.body.clone(), glass: MOD.MAT.glass.clone(), lit: MOD.MAT.lit.clone() };
+const HAZE = new T.Color(0.6, 0.71, 0.84), HAZE_EM = new T.Color(0.15, 0.19, 0.25), WHITE = new T.Color(1, 1, 1), BLACK = new T.Color(0, 0, 0);
+function cityHaze(k) {
+  for (const m of [CITY_MAT.body, CITY_MAT.glass]) { m.color.copy(WHITE).lerp(HAZE, k); m.emissive.copy(BLACK).lerp(HAZE_EM, k); }
+  CITY_MAT.lit.color.copy(WHITE).lerp(HAZE, k);
+}
+let fountainObj = null, cars = [];
+function rebuildCity(skipLast = false) {
+  for (const c of [...cityGroup.children]) { cityGroup.remove(c); if (c.isInstancedMesh) c.dispose(); }
+  fountainObj = null; cars = [];
+  const H = tune.floorH, D = tune.floorD, LH = tune.lobbyH;
+  const lists = new Map(); // key -> {geo, mat, matrices[]}
+  const put = (key, geo, mat, x, y, z) => { if (!lists.has(key)) lists.set(key, { geo, mat, m: [] }); lists.get(key).m.push(new T.Matrix4().makeTranslation(x, y, z)); };
+  const n = save.towers.length - (skipLast ? 1 : 0);
+  for (let i = 0; i < n; i++) {
+    const tw = save.towers[i], st = STYLE[tw.s] || STYLE.brick, { x, z } = lotPos(i), w = st.w;
+    const lg = MOD.lobbyGeo(tw.s, w, D, LH); put('lb' + tw.s, lg.body, CITY_MAT.body, x, 0, z); put('lg' + tw.s, lg.glass, CITY_MAT.glass, x, 0, z);
+    const fg = MOD.floorGeo(tw.s, w, D, H);
+    tw.f.forEach((off, k) => { const y = LH + k * H; put('fb' + tw.s, fg.body, CITY_MAT.body, x + off, y, z); put('fg' + tw.s, fg.glass, CITY_MAT.glass, x + off, y, z); });
+    const rg = MOD.roofGeo(tw.s, w, D), ro = tw.f.length ? tw.f[tw.f.length - 1] : 0, ry = LH + tw.f.length * H;
+    put('rb' + tw.s, rg.body, CITY_MAT.body, x + ro, ry, z); put('rg' + tw.s, rg.glass, CITY_MAT.glass, x + ro, ry, z);
+  }
+  // lit windows go in their own instanced mesh: split by material
+  const split = new Map();
+  for (const [key, L] of lists) for (let i = 0; i < L.m.length; i++) {
+    const mat = key.startsWith('fg') ? null : L.mat; // floor glass: decided per floor below
+    if (mat) { const k2 = key; if (!split.has(k2)) split.set(k2, { geo: L.geo, mat, m: [] }); split.get(k2).m.push(L.m[i]); }
+  }
+  for (let i = 0; i < n; i++) { // floor glass, lit for perfect floors
+    const tw = save.towers[i], st = STYLE[tw.s] || STYLE.brick, { x, z } = lotPos(i), fg = MOD.floorGeo(tw.s, st.w, D, H);
+    tw.f.forEach((off, k) => {
+      const lit = tw.p && tw.p[k], key = (lit ? 'L' : 'G') + tw.s;
+      if (!split.has(key)) split.set(key, { geo: fg.glass, mat: lit ? CITY_MAT.lit : CITY_MAT.glass, m: [] });
+      split.get(key).m.push(new T.Matrix4().makeTranslation(x + off, LH + k * H, z));
+    });
+  }
+  for (const [key, L] of split) {
+    const im = new T.InstancedMesh(L.geo, L.mat, L.m.length);
+    L.m.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true;
+    im.castShadow = !key.startsWith('L') && !key.startsWith('G') && !key.startsWith('lg') && !key.startsWith('rg'); im.receiveShadow = true;
+    im.computeBoundingSphere(); cityGroup.add(im);
+  }
+  // unlocks seen in the streets
+  if (has('trees')) {
+    const p = new MOD.Parts(); let tseed = 4242; const tr = () => { tseed = (tseed + 0x6D2B79F5) | 0; let t = Math.imul(tseed ^ (tseed >>> 15), tseed | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    for (let r = -1; r < 8; r++) for (let x = -3.5 * LOT_X; x <= 3.5 * LOT_X; x += 6.5) {
+      if (Math.abs(((x / LOT_X) % 1)) > 0.3 && Math.abs(((x / LOT_X) % 1)) < 0.7) continue;
+      for (const s of [-1, 1]) { const t = MOD.tree(tr), z = r * LOT_Z + LOT_Z / 2 + s * 3.6; for (const g of t.list) g.translate(x + 1.6, 0, z); p.list.push(...t.list); }
+    }
+    cityGroup.add(MOD.mesh(p.build(), MOD.MAT.body));
+  }
+  if (has('fountain')) { fountainObj = MOD.fountain(); fountainObj.position.set(-3.5 * LOT_X - 14, 0, 2); cityGroup.add(fountainObj); addCrowd(fountainObj.position.x, fountainObj.position.z, 6); }
+  if (has('park')) { const pk = MOD.mesh(MOD.parkParts(vr).build(), MOD.MAT.body); pk.position.set(3.5 * LOT_X + 14, 0, 2); pk.rotation.y = Math.PI / 2; cityGroup.add(pk); addCrowd(pk.position.x, pk.position.z, 5); }
+  if (has('traffic')) {
+    const colors = [0xd2382c, 0x2f78c9, 0xf2c218, 0xf4f6f8, 0x3a9a5a, 0x23262b];
+    for (let i = 0; i < 9; i++) {
+      const c = MOD.car(colors[i % colors.length]), lane = i % 3, dir = i % 2 ? 1 : -1;
+      const z = lane * LOT_Z - LOT_Z / 2 + dir * 1.2;
+      c.rotation.y = dir > 0 ? 0 : Math.PI; c.userData = { dir, z, x: -60 + i * 23, speed: 7 + (i % 4) * 1.5 };
+      cityGroup.add(c); cars.push(c);
+    }
+  }
+}
+function addCrowd(cx, cz, n) {
+  const shirts = [0xe84a5f, 0x2f78c9, 0xf2c218, 0x3a9a5a, 0xf28ac0, 0xffffff];
+  for (let i = 0; i < n; i++) { const p = MOD.person(shirts[i % shirts.length], vr); const a = vr() * Math.PI * 2, r = 4 + vr() * 2; p.position.set(cx + Math.cos(a) * r, 0.1, cz + Math.sin(a) * r); p.rotation.y = -a + Math.PI / 2; cityGroup.add(p); }
+}
+
+// The crane: a climbing tower crane beside the lot; its jib sits just above the play view
+const crane = { group: new T.Group() };
+{
+  const MAXSEG = 80;
+  crane.mast = new T.InstancedMesh(MOD.mastSection(), MOD.MAT.body, MAXSEG); crane.mast.castShadow = true; crane.mast.count = 0;
+  const m4 = new T.Matrix4();
+  for (let i = 0; i < MAXSEG; i++) { m4.makeTranslation(0, i * MOD.MAST_H, 0); crane.mast.setMatrixAt(i, m4); }
+  crane.mast.frustumCulled = false; crane.group.add(crane.mast);
+  const top = MOD.craneTop(22, 8); crane.top = new T.Group(); crane.top.add(MOD.mesh(top.body, MOD.MAT.body)); crane.top.add(MOD.mesh(top.glass, MOD.MAT.glass, false)); crane.group.add(crane.top);
+  crane.trolley = MOD.trolley(); world.add(crane.trolley);
+  crane.cable = MOD.cable(); world.add(crane.cable);
+  crane.hook = MOD.hookBlock(); world.add(crane.hook);
+  crane.slings = [0, 1, 2, 3].map(() => { const s = MOD.sling(); world.add(s); return s; });
+  const base = new MOD.Parts(); base.box(4.2, 1.0, 4.2, 0x9a9a94, 0, 0.5, 0); base.box(3.4, 0.3, 3.4, MOD.PAL.crane, 0, 1.15, 0);
+  crane.group.add(MOD.mesh(base.build(), MOD.MAT.body)); world.add(crane.group);
+}
+const UP = new T.Vector3(0, 1, 0), tmpV = new T.Vector3(), tmpV2 = new T.Vector3();
+function placeLine(m, a, b) { // a cylinder from point a down to point b (geometry hangs from its origin)
+  tmpV.subVectors(b, a); const len = tmpV.length(); if (len < 1e-3) { m.visible = false; return; }
+  m.visible = true; m.position.copy(a); m.scale.set(1, len, 1);
+  m.quaternion.setFromUnitVectors(UP.clone().negate(), tmpV.normalize());
+}
+
+// Effects: dust, confetti, sparkles, debris, the perfect ring
+function pool(n, make) {
+  const items = []; for (let i = 0; i < n; i++) { const o = make(); o.live = false; o.mesh.visible = false; world.add(o.mesh); items.push(o); }
+  let next = 0;
+  return { items, get() { let o = items.find(c => !c.live) || items[next++ % n]; o.live = true; o.mesh.visible = true; return o; }, clear() { items.forEach(o => { o.live = false; o.mesh.visible = false; }); } };
+}
+const ico = new T.IcosahedronGeometry(1, 0);
+const dusts = pool(120, () => ({ mesh: new T.Mesh(ico, new T.MeshLambertMaterial({ color: 0xe8dcc6, flatShading: true, transparent: true, depthWrite: false })) }));
+const confetti = pool(220, () => ({ mesh: new T.Mesh(new T.PlaneGeometry(0.28, 0.16), new T.MeshBasicMaterial({ side: T.DoubleSide })) }));
+const debris = pool(60, () => ({ mesh: MOD.debrisPiece() }));
+const rings = pool(6, () => { const m = new T.Mesh(new T.RingGeometry(0.9, 1, 48), MOD.MAT.flash.clone()); m.rotation.x = -Math.PI / 2; return { mesh: m }; });
+function dust(x, y, z, n = 8, spread = 3) {
+  for (let i = 0; i < n; i++) { const d = dusts.get(); Object.assign(d, { x: x + (vr() - 0.5) * spread, y, z: z + (vr() - 0.5) * 2.5, vx: (vr() - 0.5) * 3, vy: 0.6 + vr() * 1.4, vz: (vr() - 0.5) * 2, t: 0, life: 0.8 + vr() * 0.6, s0: 0.3 + vr() * 0.3, s1: 1 + vr() * 0.8 }); d.mesh.material.color.set(0xe8dcc6); }
+}
+function burstConfetti(x, y, z, n = 40) {
+  const cols = [0xe84a5f, 0xf2c218, 0x2f9edb, 0x3ab86a, 0xf28ac0, 0xffffff];
+  for (let i = 0; i < n; i++) { const c = confetti.get(); const a = vr() * Math.PI * 2, sp = 3 + vr() * 6; Object.assign(c, { x, y, z, vx: Math.cos(a) * sp, vy: 4 + vr() * 6, vz: Math.sin(a) * sp * 0.5, t: 0, life: 1.6 + vr(), spin: (vr() - 0.5) * 12 }); c.mesh.material.color.set(cols[i % cols.length]); }
+}
+function ring(x, y, z, r) { const o = rings.get(); Object.assign(o, { x, y, z, t: 0, life: 0.55, r }); }
+function updateFx(dt) {
+  for (const d of dusts.items) { if (!d.live) continue; d.t += dt; const k = d.t / d.life; if (k >= 1) { d.live = false; d.mesh.visible = false; continue; } d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.vy *= 0.97; d.mesh.position.set(d.x, d.y, d.z); d.mesh.scale.setScalar(lerp(d.s0, d.s1, ease(k))); d.mesh.material.opacity = 0.75 * (1 - k); }
+  for (const c of confetti.items) { if (!c.live) continue; c.t += dt; if (c.t >= c.life) { c.live = false; c.mesh.visible = false; continue; } c.vy -= 9 * dt; c.vx *= 0.98; c.vz *= 0.98; c.vy = Math.max(c.vy, -3); c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; c.mesh.position.set(c.x, c.y, c.z); c.mesh.rotation.set(c.t * c.spin, c.t * c.spin * 0.7, 0); }
+  for (const d of debris.items) { if (!d.live) continue; d.t += dt; if (d.t > 2.4) { d.live = false; d.mesh.visible = false; continue; } d.vy -= 20 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; if (d.y < 0.2) { d.y = 0.2; d.vy *= -0.3; d.vx *= 0.6; d.vz *= 0.6; } d.mesh.position.set(d.x, d.y, d.z); d.mesh.rotation.x += d.vx * dt; d.mesh.rotation.z += d.vz * dt; }
+  for (const o of rings.items) { if (!o.live) continue; o.t += dt; const k = o.t / o.life; if (k >= 1) { o.live = false; o.mesh.visible = false; continue; } o.mesh.position.set(o.x, o.y, o.z); o.mesh.scale.setScalar(o.r * (0.6 + 1.2 * ease(k))); o.mesh.material.opacity = 0.9 * (1 - k); }
+}
+
+// ---- The run ----------------------------------------------------------------------------------
+let scene, state;
+function reset() {
+  seed = Number(params.get('seed')) || CONFIG.seed;
+  const style = has(save.style) ? save.style : 'brick';
+  state = {
+    t: 0, score: 0, gained: '', mode: 'city', style, w: STYLE[style].w, lot: save.towers.length,
+    floors: [], loose: [], hanging: null, falling: null, phase: 0, swayA: 0, swayE: 0, combo: 0, bestCombo: 0, perfects: 0,
+    lives: tune.lives, res: 0, nextT: 0, modeT: 0, drops: 0, popups: [], banked: false, roof: null, record: false,
+    unlocks: [], camShake: 0, hatBreak: [], flashT: 0, doubled: false, toast: null, cam: null, craneY: 0, picker: 0,
+  };
+  state.picker = Math.max(0, STYLE_LIST.findIndex(s => s.id === style));
+}
+const live = { group: new T.Group(), lobby: null, fence: null, wavers: [] };
+world.add(live.group);
+function lot() { return lotPos(state.lot); }
+function topY() { return tune.lobbyH + state.floors.length * tune.floorH; }
+function sway(t) { return state.swayA * Math.sin(Math.PI * 2 * tune.swayFreq * t); }
+function swayAt(y) { const top = Math.max(1, topY()); return sway(state.t) * Math.pow(clamp(y / top, 0, 1), 1.6); }
+function topX() { return (state.floors.length ? state.floors[state.floors.length - 1].x : 0) + sway(state.t); }
+function lean() { if (!state.floors.length) return 0; let s = 0; for (const f of state.floors) s += f.x; return s / state.floors.length; }
+function swingAmp() { return Math.min(tune.swingAmpMax, tune.swingAmp + tune.swingAmpGrow * state.floors.length); }
+function swingFreq() { return Math.min(tune.swingFreqMax, tune.swingFreq + tune.swingFreqGrow * state.floors.length); }
+function drift() { const n = state.floors.length - tune.driftFrom; return n <= 0 ? 0 : Math.min(tune.driftMax, n * tune.driftGrow) * Math.sin(state.phase * 0.37 + 1.3); }
+function baseTopX() { return state.floors.length ? state.floors[state.floors.length - 1].x : 0; }
+function trolleyX() { return baseTopX() * 0.6 + drift(); } // the trolley follows a leaning tower a little
+function hookOffset() { return swingAmp() * Math.sin(state.phase); }
+function hangY() { return topY() + tune.dropGap; } // the hanging floor's bottom
+function jibY() { return hangY() + tune.floorH + 1.6 + 1.25 + tune.hang; }
+
+const LOBBY_T = 1.5; // seconds the crane takes to set the lobby down
+function startRun() {
+  reset();
+  for (const c of [...live.group.children]) live.group.remove(c);
+  live.wavers = [];
+  const { x, z } = lot();
+  live.lobby = MOD.lobby(state.style, state.w, tune.floorD, tune.lobbyH); live.lobby.position.set(x, 0, z); live.group.add(live.lobby);
+  live.fence = MOD.fence(state.w + 3.4, tune.floorD + 3.4); live.fence.position.set(x, 0, z); live.group.add(live.fence);
+  state.craneY = jibY();
+  rebuildCity();
+  scene = 'play'; state.mode = 'intro'; state.modeT = 0; state.nextT = 0;
+  state.cam = { from: camPose('city'), t: 0 };
+  save.runs++; persist();
+  sfx('confirm');
+}
+function spawnFloor(first = false) {
+  const m = MOD.floor(state.style, state.w, tune.floorD, tune.floorH);
+  live.group.add(m);
+  state.hanging = { mesh: m, lower: first ? 0 : 1 }; // lower: 1 -> 0 as it reels down into view
+  state.phase = vr() < 0.5 ? 0 : Math.PI; // starts at the centre, moving one way or the other
+}
+function hookPos() { // where the hanging floor is: x relative to the lot, bottom y
+  const h = state.hanging, k = h ? ease(h.lower) : 0;
+  return { x: trolleyX() + hookOffset(), y: hangY() + k * 14 };
+}
+function hookVel() { return swingAmp() * Math.cos(state.phase) * Math.PI * 2 * swingFreq(); }
+function drop() {
+  if (state.mode !== 'swing' || !state.hanging || state.hanging.lower > 0.02) return;
+  const p = hookPos();
+  state.falling = { mesh: state.hanging.mesh, x: p.x, y: p.y, vx: hookVel() * tune.carry, vy: 0, rot: state.hanging.mesh.rotation.z };
+  state.hanging = null; state.mode = 'falling'; state.drops++;
+  sfx('whoosh');
+}
+function landFloor(f) {
+  const tx = topX(), dx = f.x - tx, half = state.w * tune.fallFrac, { x: lx, z: lz } = lot();
+  if (Math.abs(dx) <= tune.perfectTol) { // perfect: it snaps flush
+    state.combo++; state.perfects++; state.bestCombo = Math.max(state.bestCombo, state.combo);
+    const fx = tx - sway(state.t);
+    const res = Math.round(tune.resBase * tune.resPerfect * (1 + tune.resCombo * (state.combo - 1)) * STYLE[state.style].mul);
+    addFloor(f.mesh, fx, res, true);
+    state.swayE *= tune.swayPerfect;
+    const y = topY();
+    ring(lx + tx, y - tune.floorH + 0.05, lz, state.w * 0.9); burstConfetti(lx + tx, y, lz + 2, 26);
+    dust(lx + tx - state.w / 2, y - tune.floorH, lz, 4, 1); dust(lx + tx + state.w / 2, y - tune.floorH, lz, 4, 1);
+    sfx('thud'); sfx('bell', { rate: Math.min(1.6, 1 + 0.06 * (state.combo - 1)) }); sfx('perfect', { rate: Math.min(1.8, 1 + 0.08 * (state.combo - 1)), delay: 0.05 });
+    popup(state.combo > 1 ? `PERFECT x${state.combo}` : 'PERFECT!', `+${res}`, true);
+    state.camShake = 0.25; state.flashT = 0.25;
+    events.push({ type: 'land', kind: 'perfect', dx, floors: state.floors.length });
+  } else if (Math.abs(dx) < half) { // good: it stays where it landed
+    state.combo = 0;
+    const res = Math.round(tune.resBase * (1 - 0.5 * Math.abs(dx) / half) * STYLE[state.style].mul);
+    addFloor(f.mesh, f.x - sway(state.t), res, false);
+    state.swayE = Math.min(tune.swayMax, state.swayE + tune.swayPerFloor + tune.swayPerOff * Math.abs(dx));
+    dust(lx + f.x, topY() - tune.floorH, lz, 9, state.w);
+    sfx('land'); sfx('thud', { vol: 0.8 });
+    popup(Math.abs(dx) < half * 0.45 ? 'GOOD' : 'CLOSE', `+${res}`, false);
+    state.camShake = 0.35;
+    events.push({ type: 'land', kind: 'good', dx, floors: state.floors.length });
+  } else { // over the edge: it tips and falls
+    missFloor(f, dx);
+    return;
+  }
+  state.mode = 'next'; state.nextT = tune.nextFloorDelay;
+}
+function addFloor(mesh, x, res, perfect) {
+  state.floors.push({ x, res, perfect, mesh });
+  const before = livePop();
+  state.res += res; state.score = state.res;
+  const passed = MILESTONES.filter(m => before < m.pop && livePop() >= m.pop);
+  if (passed.length) { // unlocked mid-run: say so, and the city changes at once
+    state.toast = { m: passed[passed.length - 1], t: 0 }; sfx('unlock', { delay: 0.3 });
+    rebuildCity(); events.push({ type: 'unlock', id: passed[passed.length - 1].id });
+  }
+  if (perfect) { // windows light up and two residents step out on the balcony
+    mesh.userData.glass.material = MOD.MAT.lit;
+    const shirts = [0xe84a5f, 0x2f78c9, 0xf2c218, 0x3a9a5a, 0xf28ac0];
+    for (const s of [-0.55, 0.45]) { const p = MOD.waver(shirts[Math.floor(vr() * shirts.length)], vr); p.position.set(s, 0.3, tune.floorD / 2 + 0.35); p.userData.phase = vr() * 6; mesh.add(p); live.wavers.push(p); }
+  }
+  sfx('tick', { delay: 0.15 });
+}
+function missFloor(f, dx) {
+  state.combo = 0; state.lives--;
+  const side = Math.sign(dx) || 1;
+  state.loose.push({ mesh: f.mesh, x: f.x, y: f.y, vx: f.vx * 0.5 + side * 2.2, vy: Math.min(f.vy, -1), rot: f.rot, w: side * (2.5 + vr() * 1.5), crashed: false });
+  state.falling = null;
+  sfx('clank'); sfx('lose', { delay: 0.1 });
+  popup('MISSED!', `${state.lives} ${state.lives === 1 ? 'life' : 'lives'} left`, false, '#ff7a5a');
+  state.hatBreak.push({ i: state.lives, t: 0 });
+  state.camShake = 0.5;
+  events.push({ type: 'miss', dx, lives: state.lives });
+  if (state.lives <= 0) { state.mode = 'topping'; state.modeT = 0; spawnRoof(); }
+  else { state.mode = 'next'; state.nextT = tune.nextFloorDelay + 0.2; }
+}
+function spawnRoof() { // the crane lowers the roof onto the top by itself
+  const r = MOD.roof(state.style, state.w, tune.floorD);
+  live.group.add(r);
+  state.roof = { mesh: r, k: 0 };
+}
+function bankRun(withRoof) { // the tower joins the city; residents join the population
+  if (state.banked) return; state.banked = true;
+  const before = save.pop;
+  const roofBonus = withRoof ? Math.round(tune.roofBonus * state.floors.length * state.floors.length / 10) : 0;
+  state.roofBonus = roofBonus; state.res += roofBonus; state.score = state.res;
+  save.pop += state.res;
+  save.towers.push({ s: state.style, f: state.floors.map(f => Math.round(f.x * 100) / 100), p: state.floors.map(f => (f.perfect ? 1 : 0)), r: state.res });
+  state.record = state.floors.length > save.best && state.floors.length > 0;
+  save.best = Math.max(save.best, state.floors.length); save.bestCombo = Math.max(save.bestCombo, state.bestCombo); save.perfects += state.perfects;
+  state.unlocks = MILESTONES.filter(m => before < m.pop && save.pop >= m.pop);
+  persist();
+}
+function popup(big, small, good, color) { state.popups.push({ big, small, good, color, t: 0, y: topY() + 1.2, x: topX() }); }
+
+function updateRun(dt) {
+  state.t += dt; state.modeT += dt;
+  state.phase += Math.PI * 2 * swingFreq() * dt;
+  state.camShake = Math.max(0, state.camShake - dt * 1.6); state.flashT = Math.max(0, state.flashT - dt);
+  // the sway amplitude eases towards what the tower's balance asks for
+  const target = clamp(state.swayE + tune.swayPerLean * Math.abs(lean()), 0, tune.swayMax);
+  state.swayA = lerp(state.swayA, target, 1 - Math.exp(-dt * 1.2));
+  if (state.mode === 'intro') { // the crane lowers the lobby onto the lot, then the first floor swings in
+    if (state.modeT > LOBBY_T && !state.lobbyLanded) { state.lobbyLanded = true; const { x, z } = lot(); dust(x, 0.3, z, 14, state.w + 1); sfx('thud'); sfx('land', { delay: 0.04 }); state.camShake = 0.3; }
+    if (state.modeT > LOBBY_T + 0.45) { state.mode = 'swing'; state.modeT = 0; spawnFloor(); }
+  }
+  if (state.hanging && state.hanging.lower > 0) state.hanging.lower = Math.max(0, state.hanging.lower - dt / 0.6);
+  if (state.mode === 'next') {
+    state.nextT -= dt;
+    if (state.nextT <= 0) { state.mode = 'swing'; state.modeT = 0; spawnFloor(); }
+  }
+  if (state.mode === 'falling' && state.falling) {
+    const f = state.falling;
+    f.vy -= tune.gravity * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.rot *= Math.exp(-dt * 6);
+    if (f.y <= topY()) { f.y = topY(); landFloor(f); }
+  }
+  for (const l of state.loose) { // floors tumbling to the street
+    if (l.crashed) continue;
+    l.vy -= tune.gravity * dt; l.x += l.vx * dt; l.y += l.vy * dt; l.rot += l.w * dt;
+    if (l.y <= 0.2) {
+      l.crashed = true; const { x: lx, z: lz } = lot();
+      dust(lx + l.x, 0.3, lz, 16, 5); sfx('crash', { vol: clamp(1.4 - Math.max(0, topY() - 20) / 60, 0.25, 1) }); sfx('glass', { vol: 0.6, delay: 0.05 });
+      for (let i = 0; i < 10; i++) { const d = debris.get(); Object.assign(d, { x: lx + l.x, y: 1, z: lz + (vr() - 0.5) * 3, vx: (vr() - 0.5) * 9, vy: 4 + vr() * 6, vz: (vr() - 0.5) * 6, t: 0 }); d.mesh.material.color.set(MOD.STYLES[state.style].wall); }
+      live.group.remove(l.mesh);
+    }
+  }
+  if (state.mode === 'topping' && state.roof) {
+    const r = state.roof; r.k = Math.min(1, r.k + dt / 1.6);
+    if (r.k >= 1 && !r.done) {
+      r.done = true; const { x: lx, z: lz } = lot();
+      bankRun(true);
+      dust(lx + topX(), topY(), lz, 12, state.w); burstConfetti(lx + topX(), topY() + 3, lz + 1, 90);
+      sfx('thud'); sfx('topped', { delay: 0.1 }); if (state.record) sfx('record', { delay: 1.4 });
+      popup('TOPPED OUT!', state.roofBonus ? `+${state.roofBonus} roof bonus` : '', true);
+      state.mode = 'pullback'; state.modeT = 0; state.cam = { from: camPose('play'), t: 0 };
+    }
+  }
+  if (state.mode === 'pullback' && state.modeT > 3.0) { scene = 'results'; enz.reward = false; enz.rewardUsed = false; }
+  for (const p of state.popups) p.t += dt;
+  state.popups = state.popups.filter(p => p.t < 1.6);
+  for (const h of state.hatBreak) h.t += dt;
+  if (state.toast) { state.toast.t += dt; if (state.toast.t > 4) state.toast = null; }
+  updateFx(dt);
+  updateCity(dt);
+}
+function updateCity(dt) {
+  for (const c of cars) { const u = c.userData; u.x += u.dir * u.speed * dt; if (u.x > 70) u.x = -70; if (u.x < -70) u.x = 70; c.position.set(u.x, 0.06, u.z); }
+  if (fountainObj) fountainObj.userData.jets.forEach((j, i) => { j.scale.y = 0.85 + 0.15 * Math.sin(state.t * 6 + i); });
+  for (const c of clouds) { c.position.x += dt * 1.6; if (c.position.x > 360) c.position.x = -360; }
+}
+
+// ---- Placing the 3D world for the frame -------------------------------------------------------
+function camPose(kind) { // {pos, look} for the city overview or the play view
+  if (kind === 'city') {
+    const n = save.towers.length + 1, rows = Math.ceil(n / 5), cz = Math.min(rows, 8) * LOT_Z * 0.35;
+    const tallest = save.towers.reduce((m, t) => Math.max(m, t.f.length), 4);
+    const r = 100 + Math.min(90, rows * 10) + tallest * 2.2, a = -0.35 + 0.22 * Math.sin((state ? state.t : 0) * 0.05);
+    return { pos: new T.Vector3(Math.sin(a) * r, 40 + tallest * 1.6, cz + Math.cos(a) * r), look: new T.Vector3(0, 4 + tallest * 0.9, cz) };
+  }
+  const { x, z } = lot(), cy = topY() + tune.camLift, follow = baseTopX() * 0.55;
+  return { pos: new T.Vector3(x + 7 + follow, cy + 4, z + tune.camDist), look: new T.Vector3(x + 1 + follow, cy, z) };
+}
+const camLook = new T.Vector3(), camPos = new T.Vector3();
+let camInit = false;
+function syncWorld() {
+  const { x: lx, z: lz } = state && state.lot !== undefined ? lot() : { x: 0, z: 0 };
+  // tower floors follow the sway, bending more near the top
+  const FH = tune.floorH, LH = tune.lobbyH;
+  state.floors.forEach((f, i) => {
+    const y = LH + i * FH, s = swayAt(y + FH / 2);
+    f.mesh.position.set(lx + f.x + s, y, lz);
+    f.mesh.rotation.z = -Math.atan(state.swayA * 1.6 * Math.pow(clamp((y + FH / 2) / Math.max(1, topY()), 0, 1), 0.6) / Math.max(1, topY()) * Math.sin(Math.PI * 2 * tune.swayFreq * state.t)) * 0.8;
+  });
+  const lobbyY = scene === 'play' && state.mode === 'intro' ? lerp(16, 0, ease(clamp(state.modeT / LOBBY_T, 0, 1))) : 0;
+  if (live.lobby) live.lobby.position.set(lx, lobbyY, lz);
+  for (const w of live.wavers) { const ph = w.userData.phase + state.t * 5; w.rotation.z = Math.sin(ph) * 0.08; w.position.y = 0.3 + Math.max(0, Math.sin(ph * 0.5)) * 0.06; }
+  // the crane climbs with the tower
+  const firstSync = state.camT === undefined, dtc = clamp(state.t - (state.camT ?? state.t), 0, 1); state.camT = state.t; // eases by game time, not frames
+  const craneTarget = jibY();
+  state.craneY = firstSync ? craneTarget : lerp(state.craneY || craneTarget, craneTarget, 1 - Math.exp(-dtc * 3));
+  const mx = lx - 10.5, mz = lz, jy = state.craneY;
+  crane.group.position.set(mx, 0, mz);
+  crane.mast.count = Math.min(80, Math.ceil((jy - 0.5) / MOD.MAST_H));
+  crane.top.position.set(0, crane.mast.count * MOD.MAST_H, 0);
+  const jibTop = crane.mast.count * MOD.MAST_H + 0.6;
+  const tx = lx + trolleyX();
+  crane.trolley.position.set(tx, jibTop - 0.35, mz);
+  // the hook and what hangs from it
+  const showHook = scene === 'play' || scene === 'pause' || scene === 'results' || scene === 'figures';
+  let hx = tx, hy = jibTop - 8, carry = null;
+  if (state.hanging) { const p = hookPos(); hx = lx + p.x; hy = p.y + tune.floorH + 1.6 + 1.25; carry = state.hanging.mesh; carry.position.set(lx + p.x, p.y, lz); carry.rotation.z = -Math.asin(clamp(hookOffset() / tune.hang, -1, 1)) * 0.35; }
+  else if (scene === 'play' && state.mode === 'intro' && live.lobby) { hx = lx; hy = lobbyY + tune.lobbyH + 1.6 + 1.25 + (state.lobbyLanded ? Math.min(6, (state.modeT - LOBBY_T) * 14) : 0); carry = state.lobbyLanded ? null : live.lobby; }
+  else if (state.roof && !state.roof.done) { const k = ease(state.roof.k), x = topX(); hx = lx + x; hy = topY() + lerp(14, 0, k) + 0.6 + 1.6 + 1.25; carry = state.roof.mesh; carry.position.set(hx, topY() + lerp(14, 0, k), lz); }
+  else if (state.roof && state.roof.done) { state.roof.mesh.position.set(lx + topX(), topY(), lz); hy = Math.min(jibTop - 3, topY() + 12); }
+  if (state.falling) { const f = state.falling; f.mesh.position.set(lx + f.x, f.y, lz); f.mesh.rotation.z = f.rot; }
+  for (const l of state.loose) if (!l.crashed) { l.mesh.position.set(lx + l.x, l.y, lz); l.mesh.rotation.z = l.rot; }
+  crane.hook.visible = crane.cable.visible = showHook;
+  crane.hook.position.set(hx, hy, lz);
+  placeLine(crane.cable, tmpV2.set(tx, jibTop - 0.6, lz), new T.Vector3(hx, hy + 0.9, lz));
+  crane.slings.forEach((s, i) => {
+    if (!carry || !showHook) { s.visible = false; return; }
+    const sx = (i % 2 ? 1 : -1) * (state.roof && carry === state.roof.mesh ? state.w * 0.35 : state.w * 0.42), sz = (i < 2 ? 1 : -1) * tune.floorD * 0.4;
+    const top = state.roof && carry === state.roof.mesh ? 2.4 : carry === live.lobby ? tune.lobbyH : tune.floorH;
+    placeLine(s, new T.Vector3(hx, hy - 1.35, lz), new T.Vector3(carry.position.x + sx, carry.position.y + top, lz + sz));
+  });
+  // the camera: the city overview, the play view, and the moves between them
+  let pose = camPose(scene === 'play' || scene === 'pause' ? 'play' : scene === 'results' ? 'city' : 'city');
+  if ((scene === 'play' || scene === 'pause') && state.mode === 'intro' && state.cam) { const k = ease(clamp(state.modeT / 1.2, 0, 1)); pose = { pos: state.cam.from.pos.clone().lerp(pose.pos, k), look: state.cam.from.look.clone().lerp(pose.look, k) }; }
+  if ((scene === 'play' || scene === 'pause' || scene === 'results') && state.mode === 'pullback' && state.cam) {
+    const k = ease(clamp(state.modeT / 2.6, 0, 1)), city = cityPoseFor();
+    pose = { pos: state.cam.from.pos.clone().lerp(city.pos, k), look: state.cam.from.look.clone().lerp(city.look, k) };
+  }
+  if (scene === 'figures') pose = { pos: new T.Vector3(0, 24, 92), look: new T.Vector3(0, 9, 20) };
+  const sm = camInit && !firstSync && scene === 'play' && state.mode !== 'intro' && state.mode !== 'pullback' ? 1 - Math.exp(-dtc * 6) : 1;
+  camPos.lerp(pose.pos, sm); camLook.lerp(pose.look, sm); camInit = true;
+  const sh = state.camShake * 0.25;
+  camera.position.set(camPos.x + (vr() - 0.5) * sh, camPos.y + (vr() - 0.5) * sh, camPos.z);
+  camera.lookAt(camLook);
+  const wantOff = scene === 'results' ? H * 0.27 : scene === 'title' ? H * 0.04 : 0; // lifts the picture above the panels
+  state.viewOff = firstSync || state.viewOff === undefined ? wantOff : lerp(state.viewOff, wantOff, 1 - Math.exp(-dtc * 4));
+  camera.setViewOffset(W, H, 0, state.viewOff, W, H);
+  const hazeWant = (scene === 'play' || scene === 'pause') && state.mode !== 'pullback' ? 1 : 0;
+  state.haze = firstSync || state.haze === undefined ? hazeWant : lerp(state.haze, hazeWant, 1 - Math.exp(-dtc * 3));
+  cityHaze(state.haze);
+  sun.position.set(camLook.x - 40, camLook.y + 70, camLook.z + 50); sun.target.position.copy(camLook);
+  ground.position.x = camLook.x; ground.position.z = camLook.z;
+}
+function cityPoseFor() { // the overview, centred on the lot just built
+  const { x, z } = lot(), h = topY() + 8, d = Math.max(60, h * 3.4); // the whole new tower fits above the results panel
+  return { pos: new T.Vector3(x + d * 0.35, h * 0.5 + d * 0.16, z + d), look: new T.Vector3(x, h * 0.5, z) };
+}
+function toScreen(x, y, z) { tmpV.set(x, y, z).project(camera); return { x: (tmpV.x + 1) / 2 * W, y: (1 - tmpV.y) / 2 * H, front: tmpV.z < 1 }; }
+function render3d() { syncWorld(); renderer.render(world, camera); ctx.clearRect(0, 0, W, H); }
+
+// ---- HUD drawing kit: steel plates with safety-yellow rims, chunky outlined text ------------
+const INK = '#26190c';
+const GOLD = ['#fff5b0', '#ffd23a', '#e8a400', '#8a5c00'];
+const IRON = ['#7a828c', '#4a5059', '#262a30'];
+const SKINS = { dark: ['#3b4048', '#1f2328'], parch: ['#fbf6ea', '#e6dccb'], blue: ['#4f9fd8', '#1f5f9a'], green: ['#5cc070', '#24803a'] };
+const BTN = { gold: ['#ffe680', '#ffc21a', '#c88a00'], green: ['#8ff09a', '#33b354', '#1d7432'], red: ['#ff8a6a', '#d8402a', '#8e2014'], blue: ['#8fd0ff', '#3388d8', '#1d4f8e'], grey: ['#b2aca4', '#7e7872', '#55504b'] };
+const BARS = { green: ['#c4f77a', '#5cc43a', '#2e7f22'], gold: ['#fff2a0', '#ffc21a', '#b07800'], blue: ['#bfe6ff', '#3fa0e0', '#1d5f9a'] };
+function rr(x, y, w, h, r) { r = Math.max(0, Math.min(r, w / 2, h / 2)); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function vgrad(y0, y1, stops) { const g = ctx.createLinearGradient(0, y0, 0, y1); stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); return g; }
+function plate(x, y, w, h, { r = 16, skin = 'dark', rim = 'gold' } = {}) {
+  rr(x, y + 5, w, h, r); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fill();
+  rr(x, y, w, h, r); ctx.fillStyle = vgrad(y, y + h, rim === 'gold' ? GOLD : IRON); ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.stroke();
+  const b = 5; rr(x + b, y + b, w - 2 * b, h - 2 * b, Math.max(2, r - b)); ctx.fillStyle = vgrad(y + b, y + h - b, SKINS[skin]); ctx.fill();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + r, y + b + 2); ctx.lineTo(x + w - r, y + b + 2); ctx.lineWidth = 2; ctx.strokeStyle = skin === 'parch' ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.14)'; ctx.stroke();
+}
+function hazardBand(x, y, w, h) {
+  ctx.save(); rr(x, y, w, h, 4); ctx.clip();
+  ctx.fillStyle = '#ffc21a'; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#26190c';
+  for (let sx = x - h * 2; sx < x + w + h; sx += h * 1.8) { ctx.beginPath(); ctx.moveTo(sx, y + h); ctx.lineTo(sx + h * 0.9, y + h); ctx.lineTo(sx + h * 1.8, y); ctx.lineTo(sx + h * 0.9, y); ctx.closePath(); ctx.fill(); }
+  ctx.restore(); rr(x, y, w, h, 4); ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke();
+}
+function medallion(x, y, r, inner = SKINS.dark) {
+  ctx.beginPath(); ctx.arc(x, y + 4, r, 0, 7); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = vgrad(y - r, y + r, GOLD); ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, y, r * 0.8, 0, 7); ctx.fillStyle = vgrad(y - r, y + r, inner); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.stroke();
+}
+function bigText(s, x, y, size, fill = '#fff6dc', align = 'center') {
+  ctx.font = `bold ${size}px ${FONT}`; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(3, size * 0.17); ctx.strokeStyle = INK;
+  ctx.strokeText(s, x, y + Math.max(2, size * 0.08)); ctx.strokeText(s, x, y);
+  ctx.fillStyle = fill === 'gold' ? vgrad(y - size * 0.45, y + size * 0.45, ['#fffbe0', '#ffd84a', '#f0a000']) : fill;
+  ctx.fillText(s, x, y);
+}
+function inkText(s, x, y, size, color = '#3a2a1a', align = 'center') { text(s, x, y, size, color, align, 'bold', 0); }
+function btn3d(x, y, w, h, label, kind = 'gold', size = 30, fn = null) {
+  const c = BTN[kind], r = Math.min(18, h / 3);
+  rr(x, y + 6, w, h, r); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill();
+  rr(x, y, w, h, r); ctx.fillStyle = INK; ctx.fill();
+  rr(x + 3, y + 3, w - 6, h - 6, r - 2); ctx.fillStyle = vgrad(y + 3, y + h - 3, c); ctx.fill();
+  rr(x + 9, y + 8, w - 18, (h - 16) * 0.42, r - 6); ctx.fillStyle = 'rgba(255,255,255,0.32)'; ctx.fill();
+  bigText(label, x + w / 2, y + h / 2 + 2, size, '#fffaf0');
+  if (fn) button(x, y, w, h, fn);
+}
+function segBar(x, y, w, h, k, kind = 'green') {
+  const C = BARS[kind], r = h / 2.4;
+  rr(x - 3, y - 3, w + 6, h + 6, r + 2); ctx.fillStyle = INK; ctx.fill();
+  rr(x, y, w, h, r); ctx.fillStyle = '#1a1612'; ctx.fill();
+  const fw = w * clamp(k, 0, 1);
+  if (fw > 0.5) {
+    ctx.save(); rr(x, y, w, h, r); ctx.clip();
+    ctx.fillStyle = vgrad(y, y + h, C); ctx.fillRect(x, y, fw, h);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)'; for (let sx = x + h; sx < x + fw - 1; sx += h) ctx.fillRect(sx, y, 2, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.32)'; ctx.fillRect(x, y + 1, fw, h * 0.3);
+    ctx.restore();
+  }
+}
+function icon(name, x, y, s, color = '#fff6dc', hole = INK) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s / 40, s / 40);
+  const fill = color === 'gold' ? (() => { const g = ctx.createLinearGradient(0, -20, 0, 20); g.addColorStop(0, '#fff6c0'); g.addColorStop(0.5, '#ffcc33'); g.addColorStop(1, '#d08a00'); return g; })() : color;
+  ctx.fillStyle = fill; ctx.strokeStyle = fill; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const P = (pts, close = true, doFill = true) => { ctx.beginPath(); pts.forEach(([a, b], i) => i ? ctx.lineTo(a, b) : ctx.moveTo(a, b)); if (close) ctx.closePath(); doFill ? ctx.fill() : ctx.stroke(); };
+  const dot = (a, b, r, c = hole) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(a, b, r, 0, 7); ctx.fill(); ctx.fillStyle = fill; };
+  switch (name) {
+    case 'person': ctx.beginPath(); ctx.arc(0, -10, 8, 0, 7); ctx.fill(); ctx.beginPath(); ctx.moveTo(-14, 18); ctx.quadraticCurveTo(-14, 0, 0, 0); ctx.quadraticCurveTo(14, 0, 14, 18); ctx.closePath(); ctx.fill(); break;
+    case 'people': ctx.save(); ctx.globalAlpha = 0.75; ctx.translate(9, 2); ctx.scale(0.8, 0.8); ctx.beginPath(); ctx.arc(0, -10, 8, 0, 7); ctx.fill(); ctx.beginPath(); ctx.moveTo(-14, 18); ctx.quadraticCurveTo(-14, 0, 0, 0); ctx.quadraticCurveTo(14, 0, 14, 18); ctx.closePath(); ctx.fill(); ctx.restore();
+      ctx.translate(-5, 0); ctx.beginPath(); ctx.arc(0, -10, 8, 0, 7); ctx.fill(); ctx.beginPath(); ctx.moveTo(-14, 18); ctx.quadraticCurveTo(-14, 0, 0, 0); ctx.quadraticCurveTo(14, 0, 14, 18); ctx.closePath(); ctx.fill(); break;
+    case 'hat': ctx.beginPath(); ctx.moveTo(-15, 6); ctx.quadraticCurveTo(-15, -14, 0, -14); ctx.quadraticCurveTo(15, -14, 15, 6); ctx.closePath(); ctx.fill(); ctx.fillRect(-20, 4, 40, 7); ctx.fillStyle = hole; ctx.fillRect(-2, -14, 4, 18); break;
+    case 'gear': for (let i = 0; i < 8; i++) { ctx.save(); ctx.rotate(i * Math.PI / 4); ctx.fillRect(-4.5, -19, 9, 10); ctx.restore(); } ctx.beginPath(); ctx.arc(0, 0, 13.5, 0, 7); ctx.fill(); dot(0, 0, 6); break;
+    case 'lock': ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, -6, 9, Math.PI, 0); ctx.stroke(); ctx.fillRect(-13, -6, 26, 22); dot(0, 4, 3.5); ctx.fillStyle = hole; ctx.fillRect(-1.5, 4, 3, 7); break;
+    case 'left': P([[8, -16], [-10, 0], [8, 16]]); break;
+    case 'right': P([[-8, -16], [10, 0], [-8, 16]]); break;
+    case 'star': P(Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 8 : 18; return [Math.cos(a) * r, Math.sin(a) * r]; })); break;
+    case 'tower': ctx.fillRect(-9, -16, 18, 34); ctx.fillRect(-5, -20, 10, 5); for (let r = 0; r < 4; r++) for (const c of [-4, 4]) dot(c, -10 + r * 7, 1.8); break;
+    case 'crane': ctx.fillRect(-14, -18, 5, 36); ctx.fillRect(-18, -18, 36, 5); P([[-11, -18], [-11, -26], [-7, -18]]); ctx.lineWidth = 2.5; P([[12, -13], [12, 2]], false, false); ctx.fillRect(7, 2, 10, 7); break;
+    case 'hand': ctx.beginPath(); ctx.ellipse(0, 6, 11, 12, 0, 0, 7); ctx.fill(); ctx.fillRect(-4, -18, 8, 22); ctx.beginPath(); ctx.arc(0, -18, 4, 0, 7); ctx.fill(); for (const fx of [-9, 9]) { ctx.fillRect(fx - 3.5, -6, 7, 10); } break;
+    case 'pause': ctx.fillRect(-10, -12, 7, 24); ctx.fillRect(3, -12, 7, 24); break;
+    case 'heart': P([[0, 14], [-15, -1], [-12, -11], [-4, -12], [0, -6], [4, -12], [12, -11], [15, -1]]); break;
+  }
+  ctx.restore();
+}
+function goldIcon(name, x, y, s, dim = false) { for (const [dx, dy] of [[-1.5, 0], [1.5, 0], [0, -1.5], [0, 3]]) icon(name, x + dx, y + dy, s, INK, INK); icon(name, x, y, s, dim ? '#a8a29a' : 'gold'); }
+function dim(a = 0.4) { ctx.fillStyle = `rgba(16,24,36,${a})`; ctx.fillRect(0, 0, W, H); }
+function modal(x, y, w, h, title) {
+  plate(x, y, w, h, { r: 22, skin: 'parch' });
+  hazardBand(x + 14, y + 12, w - 28, 12);
+  if (title) { plate(x + w / 2 - 210, y - 34, 420, 72, { r: 18 }); bigText(title, x + w / 2, y + 2, 38, 'gold'); }
+}
+
+// Style portraits for the picker: a short tower of each style, rendered once from the game's models
+const portraits = {};
+function portrait(style) {
+  if (style in portraits) return portraits[style];
+  for (const s of STYLE_LIST) portraits[s.id] = null;
+  try {
+    const PW = 260, PH = 300, pr = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    pr.setPixelRatio(1); pr.setSize(PW, PH, false);
+    const sc = new T.Scene(); sc.add(new T.HemisphereLight(0xeaf4ff, 0x8a9a6a, 1.6)); const d = new T.DirectionalLight(0xfff1d6, 2.4); d.position.set(8, 14, 10); sc.add(d);
+    const cam = new T.PerspectiveCamera(30, PW / PH, 0.1, 200);
+    for (const s of STYLE_LIST) {
+      const g = new T.Group(), D = tune.floorD;
+      g.add(MOD.lobby(s.id, s.w, D, tune.lobbyH));
+      for (let i = 0; i < 3; i++) { const f = MOD.floor(s.id, s.w, D, tune.floorH); f.position.y = tune.lobbyH + i * tune.floorH; g.add(f); }
+      const r = MOD.roof(s.id, s.w, D); r.position.y = tune.lobbyH + 3 * tune.floorH; g.add(r);
+      g.rotation.y = -0.45; sc.add(g);
+      cam.position.set(14, 12, 24); cam.lookAt(0, 8, 0);
+      pr.render(sc, cam);
+      const cv = document.createElement('canvas'); cv.width = PW; cv.height = PH; cv.getContext('2d').drawImage(pr.domElement, 0, 0);
+      portraits[s.id] = cv; sc.remove(g);
+    }
+    pr.dispose(); pr.forceContextLoss();
+  } catch (e) { /* no second WebGL context: the picker shows the tower icon */ }
+  return portraits[style];
+}
+
+// ---- The HUD while building ----------------------------------------------------------------
+function drawPopups() {
+  const { x: lx, z: lz } = lot();
+  for (const p of state.popups) {
+    const s = toScreen(lx + p.x, p.y + p.t * 2.2, lz + 3); if (!s.front) continue;
+    const a = clamp(Math.min(p.t * 6, (1.6 - p.t) * 3), 0, 1), sc = 1 + 0.25 * Math.max(0, 0.15 - p.t) / 0.15;
+    ctx.globalAlpha = a;
+    bigText(p.big, s.x, s.y, (p.good ? 48 : 40) * sc, p.color || (p.good ? 'gold' : '#fff6dc'));
+    if (p.small) {
+      bigText(p.small, s.x + 18, s.y + 46, 30, p.color ? '#fff6dc' : '#9ff58a');
+      if (p.small[0] === '+') goldIcon('person', s.x - ctx.measureText(p.small).width / 2 - 6, s.y + 44, 26);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+function drawRunHud() {
+  buttons = [];
+  if (state.flashT > 0) { ctx.fillStyle = `rgba(255,240,170,${state.flashT * 1.2})`; ctx.fillRect(0, 0, W, H); }
+  drawPopups();
+  // population: the city's, and this run's
+  plate(18, 22, 250, 84);
+  medallion(56, 64, 34); goldIcon('people', 56, 66, 40);
+  bigText(fmt(livePop()), 100, 52, 30, '#fff6dc', 'left');
+  text('residents', 102, 84, 20, '#c8d2dc', 'left', 'bold', 0);
+  // floors
+  plate(W / 2 - 78, 18, 156, 118, { r: 20 });
+  bigText(`${state.floors.length}`, W / 2, 66, 56, 'gold');
+  text('FLOORS', W / 2, 108, 21, '#c8d2dc', 'center', 'bold', 0);
+  bigText(`BEST ${save.best}`, W / 2, 158, 20, state.floors.length > save.best && save.best > 0 ? '#9ff58a' : '#fff6dc');
+  // pause
+  plate(W - 92, 26, 72, 72, { r: 16 }); goldIcon('gear', W - 56, 62, 40);
+  button(W - 92, 26, 72, 72, () => { if (scene === 'play') scene = 'pause'; });
+  // lives: hard hats
+  for (let i = 0; i < tune.lives; i++) {
+    const x = 42 + i * 52, y = 140, alive = i < state.lives, br = state.hatBreak.find(h => h.i === i);
+    if (br && br.t < 0.6) { ctx.save(); ctx.translate(x, y + br.t * 60); ctx.rotate(br.t * 3); goldIcon('hat', 0, 0, 40); ctx.restore(); continue; }
+    if (alive) goldIcon('hat', x, y, 40); else icon('hat', x, y, 40, 'rgba(30,30,30,0.35)');
+  }
+  // combo
+  if (state.combo >= 2) {
+    const pulse = 1 + 0.05 * Math.sin(state.t * 10);
+    plate(W / 2 - 110, 182, 220, 56, { r: 16, skin: 'blue' });
+    goldIcon('star', W / 2 - 78, 210, 34 * pulse);
+    bigText(`COMBO x${state.combo}`, W / 2 + 16, 211, 28, 'gold');
+  }
+  // the next unlock, along the bottom
+  const m = nextMilestone(), pop = livePop();
+  plate(18, H - 108, W - 36, 86, { r: 18 });
+  if (m) {
+    text(`Next unlock: ${m.name}`, 40, H - 82, 21, '#fff6dc', 'left', 'bold', 3);
+    text(`${fmt(pop)} / ${fmt(m.pop)}`, W - 40, H - 82, 21, '#ffd84a', 'right', 'bold', 3);
+    const prev = prevMilestonePop();
+    segBar(40, H - 58, W - 80, 20, (pop - prev) / (m.pop - prev), 'gold');
+  } else { bigText('Every unlock is yours!', W / 2, H - 66, 26, 'gold'); }
+  drawToast(250);
+  // first floors: how to play, taught by doing
+  if (state.drops < 2 && state.mode === 'swing') {
+    const a = 0.65 + 0.35 * Math.sin(state.t * 6);
+    ctx.globalAlpha = a; bigText('TAP TO DROP!', W / 2, H - 200, 46, 'gold'); ctx.globalAlpha = 1;
+    goldIcon('hand', W / 2, H - 260 + Math.sin(state.t * 6) * 8, 48);
+  }
+}
+function drawPause() {
+  drawRunHud(); buttons = []; dim(0.45);
+  button(0, 0, W, H, () => { scene = 'play'; });
+  const w = 540, x = W / 2 - w / 2, y = 400;
+  modal(x, y, w, 470, 'PAUSED');
+  btn3d(x + 70, y + 76, w - 140, 84, 'RESUME', 'green', 36, () => { scene = 'play'; });
+  btn3d(x + 70, y + 180, w - 140, 72, muted ? 'SOUND: OFF' : 'SOUND: ON', 'blue', 28, () => setMuted(!muted));
+  btn3d(x + 70, y + 272, w - 140, 72, 'MAIN MENU', 'red', 28, () => quitToCity());
+  inkText(state.floors.length ? `Your ${state.floors.length}-floor tower and its residents are kept` : 'Nothing built yet on this lot', W / 2, y + 372, 19, '#6a5a48');
+  inkText('P to resume  ·  M to mute', W / 2, y + 420, 20);
+}
+function quitToCity() { // leave mid-run: what is built so far joins the city (no roof bonus)
+  if (state.floors.length) bankRun(false);
+  sfx('click'); toCity();
+}
+
+// ---- The city screen: your skyline, the next unlock, the style, and BUILD ------------------
+function drawCity() {
+  buttons = [];
+  // logo
+  ctx.save(); ctx.translate(W / 2, 128);
+  bigText('CRANE', -10, -42, 92, 'gold'); bigText('CITY', 70, 44, 92, '#fff6dc');
+  goldIcon('crane', -196, 44, 92);
+  ctx.restore();
+  // population and the next unlock
+  plate(60, 250, W - 120, 160, { r: 22 });
+  medallion(124, 318, 46); goldIcon('people', 124, 322, 56);
+  bigText(fmt(save.pop), 190, 300, 46, 'gold', 'left');
+  text(save.pop === 1 ? 'resident' : 'residents', 192, 342, 20, '#c8d2dc', 'left', 'bold', 0);
+  const m = nextMilestone();
+  if (m) {
+    const prev = prevMilestonePop();
+    text(`Next: ${m.name}`, 90, 378, 20, '#fff6dc', 'left', 'bold', 3);
+    segBar(330, 368, W - 420, 20, (save.pop - prev) / (m.pop - prev), 'gold');
+  } else text('Every unlock is yours!', W / 2, 378, 22, '#ffd84a', 'center', 'bold', 3);
+  // style picker: a compact card, the city shows above it
+  const s = STYLE_LIST[state.picker], open = has(s.id), cx = W / 2, cy = 900;
+  plate(cx - 250, cy - 130, 500, 250, { r: 24, skin: open ? 'parch' : 'dark' });
+  const img = portrait(s.id);
+  if (img) { ctx.save(); if (!open) ctx.filter = 'grayscale(1) brightness(0.55)'; ctx.drawImage(img, cx - 245, cy - 124, 200, 231); ctx.restore(); }
+  else goldIcon('tower', cx - 145, cy - 8, 110, !open);
+  if (!open) { medallion(cx - 145, cy - 8, 40); goldIcon('lock', cx - 145, cy - 8, 46); }
+  const nm = MOD.STYLES[s.id].name.toUpperCase().split(' ');
+  bigText(nm[0], cx + 92, cy - 64, 34, open ? 'gold' : '#c8d2dc'); bigText(nm.slice(1).join(' '), cx + 92, cy - 24, 34, open ? 'gold' : '#c8d2dc');
+  const need = MILESTONES.find(x => x.id === s.id);
+  if (open) { inkText(`x${s.mul} residents`, cx + 92, cy + 26, 22); inkText(s.note, cx + 92, cy + 58, 20, '#6a5a48'); }
+  else { text('Unlocks at', cx + 92, cy + 26, 20, '#fff6dc', 'center', 'bold', 3); text(`${fmt(need.pop)} residents`, cx + 92, cy + 58, 22, '#ffd84a', 'center', 'bold', 3); }
+  for (let i = 0; i < STYLE_LIST.length; i++) { ctx.beginPath(); ctx.arc(cx + 62 + i * 20, cy + 96, 6, 0, 7); ctx.fillStyle = i === state.picker ? '#ffc21a' : 'rgba(90,80,70,0.35)'; ctx.fill(); }
+  for (const [dir, ax] of [[-1, cx - 296], [1, cx + 296]]) {
+    medallion(ax, cy - 4, 36); goldIcon(dir < 0 ? 'left' : 'right', ax + dir * 2, cy - 4, 34);
+    button(ax - 44, cy - 48, 88, 88, () => { state.picker = (state.picker + dir + STYLE_LIST.length) % STYLE_LIST.length; if (has(STYLE_LIST[state.picker].id)) { save.style = STYLE_LIST[state.picker].id; persist(); } sfx('click'); });
+  }
+  // BUILD
+  btn3d(cx - 200, 1052, 400, 112, open ? 'BUILD!' : 'LOCKED', open ? 'gold' : 'grey', 52, () => { if (open) startRun(); else sfx('buzz'); });
+  text(open ? 'Tap or Enter' : 'Pick an unlocked style', cx, 1188, 20, '#fff6dc', 'center', 'bold', 3);
+  text(save.towers.length ? `Towers ${save.towers.length}   ·   Tallest ${save.best} floors   ·   Best combo ${save.bestCombo}` : 'Every tower you top out joins your city.', cx, 1226, 19, '#fff6dc', 'center', 'bold', 4);
+  text('Tap or Space: drop   ·   P: pause   ·   M: mute', cx, 1256, 19, '#e8eef4', 'center', 'bold', 3);
+  drawToast(440);
+}
+function drawToast(y) { // what just unlocked, on the city screen or mid-run
+  if (!state.toast) return;
+  const t = state.toast, a = clamp(Math.min(t.t * 4, (4 - t.t) * 2), 0, 1);
+  ctx.globalAlpha = a; plate(60, y, W - 120, 120, { r: 20, skin: 'green' });
+  goldIcon('star', 116, y + 60, 54); bigText(`UNLOCKED: ${t.m.name.toUpperCase()}`, 400, y + 42, 28, 'gold');
+  text(t.m.what, 400, y + 82, 20, '#fff6dc', 'center', 'bold', 3); ctx.globalAlpha = 1;
+}
+
+// ---- Results: the tower, the residents, what it unlocked -----------------------------------
+function drawResults() {
+  buttons = []; dim(0.25);
+  const w = 600, x = W / 2 - w / 2, y = 360, h = 560;
+  modal(x, y, w, h, state.record ? 'NEW RECORD!' : 'TOPPED OUT!');
+  const rows = [['Floors', `${state.floors.length}`], ['Perfect drops', `${state.perfects}`], ['Best combo', `x${state.bestCombo}`], ['Roof bonus', `+${fmt(state.roofBonus || 0)}`]];
+  rows.forEach(([a, b], i) => {
+    const ry = y + 74 + i * 52;
+    rr(x + 36, ry - 21, w - 72, 42, 10); ctx.fillStyle = i % 2 ? 'rgba(60,70,90,0.07)' : 'rgba(60,70,90,0.14)'; ctx.fill();
+    inkText(a, x + 58, ry + 1, 24, '#3a2a1a', 'left'); bigText(b, x + w - 58, ry, 28, 'gold', 'right');
+  });
+  const ry = y + 74 + 4 * 52 + 22;
+  medallion(x + 92, ry + 14, 40); goldIcon('people', x + 92, ry + 17, 48);
+  bigText(`+${fmt(state.res)}`, x + 148, ry, 48, 'gold', 'left');
+  inkText(`new residents  ·  city ${fmt(save.pop)}`, x + 150, ry + 38, 20, '#3a2a1a', 'left');
+  if (state.unlocks.length) { const u = state.unlocks[state.unlocks.length - 1]; plate(x + 40, ry + 72, w - 80, 52, { r: 14, skin: 'green' }); goldIcon('star', x + 74, ry + 98, 32); bigText(`Unlocked: ${u.name}`, x + w / 2 + 16, ry + 98, 26, 'gold'); }
+  const by = y + h - 104;
+  btn3d(x + 36, by, 256, 80, 'CITY', 'blue', 32, () => toCity());
+  btn3d(x + w - 292, by, 256, 80, 'BUILD AGAIN', 'gold', 28, () => startRun());
+  if (state.doubled) bigText('Residents doubled!', W / 2, y + h + 56, 30, '#9ff58a');
+  else if (enz.reward && state.res > 0) { // only inside the website, once it has an ad ready
+    btn3d(W / 2 - 280, y + h + 22, 560, 76, '', 'green', 26, () => { enz.reward = false; enzPost('rewardShow'); });
+    goldIcon('people', W / 2 - 230, y + h + 60, 36); bigText(`Watch an ad: double them (+${fmt(state.res)})`, W / 2 + 18, y + h + 60, 25, '#fffaf0');
+  }
+}
+function siteFence() { // the next lot waits behind a site fence, the crane beside it
+  for (const c of [...live.group.children]) live.group.remove(c);
+  live.wavers = []; live.lobby = null;
+  const { x, z } = lot(); live.fence = MOD.fence(state.w + 3.4, tune.floorD + 3.4); live.fence.position.set(x, 0, z); live.group.add(live.fence);
+}
+function toCity() {
+  const unlocks = state.unlocks;
+  reset(); rebuildCity(); siteFence();
+  if (unlocks.length) { state.toast = { m: unlocks[unlocks.length - 1], t: 0 }; sfx('unlock'); }
+  scene = 'title'; sfx('click');
+}
+
+// ---- Scenes -------------------------------------------------------------------------------------
+const scenes = {
+  figures: {
+    update(dt) { state.t += dt; updateCity(dt); },
+    draw() { drawFigures(); },
+  },
+  title: {
+    update(dt) {
+      state.t += dt; updateFx(dt); updateCity(dt);
+      if (state.toast) { state.toast.t += dt; if (state.toast.t > 4) state.toast = null; }
+      takeTaps();
+      if (pressed('ArrowLeft') || pressed('ArrowRight')) { const d = pressed('ArrowLeft') ? -1 : 1; state.picker = (state.picker + d + STYLE_LIST.length) % STYLE_LIST.length; if (has(STYLE_LIST[state.picker].id)) { save.style = STYLE_LIST[state.picker].id; persist(); } sfx('click'); }
+      if ((pressed('Enter') || pressed('Space')) && has(STYLE_LIST[state.picker].id)) startRun();
+    },
+    draw() { render3d(); drawCity(); },
+  },
+  play: {
+    update(dt) {
+      if (pressed('KeyP') || pressed('Escape')) { scene = 'pause'; return; }
+      takeTaps(() => drop());
+      if (pressed('Space') || pressed('Enter') || pressed('ArrowDown')) drop();
+      updateRun(dt);
+    },
+    draw() { render3d(); drawRunHud(); },
+  },
+  pause: {
+    update() { takeTaps(); if (pressed('KeyP') || pressed('Escape')) scene = 'play'; },
+    draw() { render3d(); drawPause(); },
+  },
+  results: {
+    update(dt) {
+      state.t += dt; state.modeT += dt; updateFx(dt); updateCity(dt);
+      for (const p of state.popups) p.t += dt;
+      takeTaps();
+      if (pressed('Enter') || pressed('Space')) startRun();
+      if (pressed('KeyC') || pressed('Escape')) toCity();
+    },
+    draw() { render3d(); drawResults(); },
+  },
+};
+// every model side by side with its name, for the outline check (?scene=figures)
+let figBuilt = false; const figLabels = [];
+function drawFigures() {
+  if (!figBuilt) {
+    figBuilt = true;
+    for (const c of [...live.group.children]) live.group.remove(c);
+    STYLE_LIST.forEach((s, i) => {
+      const x = -18 + i * 12, g = new T.Group(); g.position.set(x, 0, 18);
+      g.add(MOD.lobby(s.id, s.w, tune.floorD, tune.lobbyH));
+      for (let k = 0; k < 2; k++) { const f = MOD.floor(s.id, s.w, tune.floorD, tune.floorH); f.position.y = tune.lobbyH + k * tune.floorH; if (k === 1) f.userData.glass.material = MOD.MAT.lit; g.add(f); }
+      const r = MOD.roof(s.id, s.w, tune.floorD); r.position.y = tune.lobbyH + 2 * tune.floorH; g.add(r);
+      live.group.add(g); figLabels.push({ name: MOD.STYLES[s.id].name, x, y: -1.5, z: 22 });
+    });
+    const t = MOD.mesh(MOD.tree(vr).build(), MOD.MAT.body); t.position.set(17, 0, 32); live.group.add(t); figLabels.push({ name: 'Tree', x: 17, y: -1.5, z: 35 });
+    const c = MOD.car(0xd2382c); c.position.set(10, 0, 33); live.group.add(c); figLabels.push({ name: 'Car', x: 10, y: -1, z: 35 });
+    const p = MOD.person(0x2f78c9, vr); p.position.set(3, 0, 33); p.scale.setScalar(2); live.group.add(p); figLabels.push({ name: 'Resident', x: 3, y: -1, z: 35 });
+    const fo = MOD.fountain(); fo.position.set(-6, 0, 32); fo.scale.setScalar(0.7); live.group.add(fo); figLabels.push({ name: 'Fountain', x: -6, y: -1, z: 36 });
+    const fe = MOD.fence(5, 4); fe.position.set(-16, 0, 32); live.group.add(fe); figLabels.push({ name: 'Site fence', x: -16, y: -1, z: 35 });
+    state.lot = 0; state.hanging = { mesh: MOD.floor('brick', 6, tune.floorD, tune.floorH), lower: 0 }; live.group.add(state.hanging.mesh);
+    figLabels.push({ name: 'Tower crane', x: -10, y: 30, z: -4 });
+  }
+  render3d();
+  bigText('Crane City: every model', W / 2, 60, 34, 'gold');
+  for (const l of figLabels) { const s = toScreen(l.x, l.y, l.z); bigText(l.name, s.x, s.y, 20, '#fff6dc'); }
+}
+
+// ---- Enz Arcade website (the game runs in its iframe): ad breaks, a reward ad, quiet during ads ----
+const HOST = window.parent !== window;
+const enz = { reward: false, rewardUsed: false, adPaused: false, wasMuted: false, unpause: false };
+function enzPost(type, extra) { if (HOST) window.parent.postMessage({ source: 'enz', type, ...extra }, '*'); }
+function enzScene() { if (scene === 'results') { enzPost('adBreak', { name: 'run-finished' }); enzPost('rewardCheck'); } }
+addEventListener('message', e => {
+  if (!HOST || e.source !== window.parent || !e.data || e.data.source !== 'enz') return;
+  const t = e.data.type;
+  if (t === 'pause' && !enz.adPaused) {
+    enz.adPaused = true; enz.wasMuted = muted; setMuted(true);
+    if (scene === 'play') { scene = 'pause'; enz.unpause = true; }
+  } else if (t === 'resume' && enz.adPaused) {
+    enz.adPaused = false; setMuted(enz.wasMuted);
+    if (enz.unpause && scene === 'pause') scene = 'play';
+    enz.unpause = false;
+  } else if (t === 'rewardReady') enz.reward = !!e.data.ready && !state.doubled;
+  else if (t === 'rewardDone' && e.data.ok && !state.doubled && scene === 'results') {
+    state.doubled = true; save.pop += state.res; if (save.towers.length) save.towers[save.towers.length - 1].r += state.res;
+    const before = save.pop - state.res; state.unlocks.push(...MILESTONES.filter(m => before < m.pop && save.pop >= m.pop));
+    state.res *= 2; persist(); sfx('record');
+  }
+});
+
+// ---- Loop: fixed step, frame time clamped ---------------------------------------------
+let musicScene = null;
+function step() {
+  if (scene !== musicScene) { musicScene = scene; updateMusic(); enzScene(); }
+  if (pressed('KeyM')) { setMuted(!muted); hit.delete('KeyM'); }
+  scenes[scene].update(STEP); hit.clear();
+}
+let last, acc = 0, ALPHA = 1;
+function tick() {
+  const now = clock.now();
+  acc += Math.min(now - last, 0.25); last = now;
+  while (acc >= STEP) { step(); acc -= STEP; }
+  ALPHA = acc / STEP;
+  drawFrame();
+}
+function drawFrame() { scenes[scene].draw(); }
+function frame() { tick(); requestAnimationFrame(frame); }
+function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
+
+// ---- What a check can read and drive (?manual=1 stops the loop; players never see it) ----
+window.game = {
+  get scene() { return scene; },
+  get state() { return state; },
+  press(code) { hit.add(code); },
+  hold(code, on) { on ? down.add(code) : down.delete(code); },
+  get events() { return events; },
+  step(n = 1, draw = true, alpha = 1) {
+    for (let i = 0; i < n; i++) step();
+    if (draw) { ALPHA = alpha; drawFrame(); }
+  },
+};
+
+reset();
+rebuildCity(); siteFence();
+scene = params.get('scene') || 'title';
+if (scene === 'play') startRun();
+last = clock.now();
+if (params.get('manual') === '1') drawFrame();
+else { requestAnimationFrame(frame); setInterval(timer, 50); }
+</script>
+</body>
+</html>

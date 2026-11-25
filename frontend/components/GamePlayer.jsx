@@ -21,7 +21,13 @@ export default function GamePlayer({ slug, title, cover, frameUrl, orientation, 
     if (phase !== 'idle') return;
     // An embedded player is too small to use on a phone. CSS full screen also works on iPhone,
     // which has no element fullscreen API.
-    if (window.matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 600px)').matches) setImmersive(true);
+    if (window.matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 600px)').matches) {
+      setImmersive(true);
+      // Android turns to landscape by itself, but only in real full screen; elsewhere the rotate prompt shows.
+      if (orientation !== 'portrait' && screen.orientation?.lock && stage.current?.requestFullscreen) {
+        stage.current.requestFullscreen().then(() => screen.orientation.lock('landscape')).catch(() => {});
+      }
+    }
     fetch(`${API_URL}/games/${slug}/play`, { method: 'POST', keepalive: true }).catch(() => {});
     if (enabled && preroll) {
       setPhase('ad');
@@ -29,7 +35,7 @@ export default function GamePlayer({ slug, title, cover, frameUrl, orientation, 
       lastBreak.current = Date.now();
     }
     setPhase('playing');
-  }, [phase, enabled, preroll, requestAd, slug]);
+  }, [phase, enabled, preroll, requestAd, slug, orientation]);
 
   // The game asks for an ad break at natural pauses (level end, run finished).
   useEffect(() => {
@@ -90,7 +96,10 @@ export default function GamePlayer({ slug, title, cover, frameUrl, orientation, 
   }, [immersive]);
 
   // Leaving the full-screen game on a phone goes back to the page; the game stops.
-  const exitImmersive = () => { setImmersive(false); setPhase('idle'); };
+  const exitImmersive = () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    setImmersive(false); setPhase('idle');
+  };
 
   const toggleFullscreen = () => {
     if (document.fullscreenElement) document.exitFullscreen();
@@ -105,6 +114,12 @@ export default function GamePlayer({ slug, title, cover, frameUrl, orientation, 
         {immersive && (
           <>
             <button type="button" className="btn btn-sm stage-exit" onClick={exitImmersive}>Exit game</button>
+            {!portrait && (
+              <div className="stage-rotate" role="status">
+                <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="18" y="6" width="28" height="52" rx="5" fill="none" stroke="currentColor" strokeWidth="4" /><circle cx="32" cy="50" r="2.5" fill="currentColor" /></svg>
+                Turn your phone sideways to play
+              </div>
+            )}
           </>
         )}
         {phase === 'playing' ? (

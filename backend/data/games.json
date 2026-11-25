@@ -112,5 +112,110 @@
     "engine": "html5",
     "updatedAt": "2026-11-25T17:50:57.798Z",
     "video": "/uploads/static-dawn/video-1795628044670-2a0f6a.mp4"
+  },
+  {
+    "id": "62dc2984-191c-4f04-8e75-009986b651c1",
+    "slug": "turret-train",
+    "cover": "/uploads/turret-train/cover-1795635161142-ff36d2.jpg",
+    "screenshots": [
+      "/uploads/turret-train/shot-1795635161163-a77f9e.jpg",
+      "/uploads/turret-train/shot-1795635161171-acf960.jpg",
+      "/uploads/turret-train/shot-1795635161178-65ae73.jpg",
+      "/uploads/turret-train/shot-1795635161184-0641eb.jpg",
+      "/uploads/turret-train/shot-1795635161188-a364b5.jpg"
+    ],
+    "builds": [],
+    "createdAt": "2026-11-25T18:44:11.101Z",
+    "title": "Turret Train",
+    "genre": "Shooter",
+    "shortDescription": "Defend an armoured train across a desert canyon. Aim at the raiders and your turrets open fire; pick upgrades, fire specials, patch wagons and add a new gun wag",
+    "description": "Turret Train is a 3D train-defence shooter. Raiders on bikes, buggies and drones swarm your train as it crosses the desert. Put your crosshair on them and every turret in range opens fire on its own.\n\nAim where the danger is, and make the build and the crisis calls. Every level-up offers three upgrades. Every station lets you couple a new wagon: a Gatling, a Flak gun for drones, a Cannon that cracks armour, or a Tesla coil that chains lightning. Tap the wrench over a damaged wagon to repair it before they are wrecked, and save the Shockwave and Airstrike for the moments that matter.\n\nTanks block the line ahead, and at the end of the run the War-Rig comes alongside. Keep the engine alive across five stations to win. Coins you earn are saved in this browser and buy permanent depot upgrades for the next run.",
+    "controls": "Mouse, finger or arrow keys / WASD: aim (turrets fire on their own)\n3, Q or tap the wrench: repair\n1 / 2 or tap: Shockwave / Airstrike\n1 2 3 or tap: pick an upgrade\nP: pause\nM: mute",
+    "tags": [
+      "train",
+      "tower defense",
+      "shooter",
+      "3d",
+      "upgrades"
+    ],
+    "orientation": "landscape",
+    "status": "published",
+    "featured": false,
+    "prerollAds": true,
+    "midrollAds": true,
+    "seoTitle": "",
+    "seoDescription": "",
+    "engine": "html5",
+    "updatedAt": "2026-11-25T19:32:41.137Z"
+  },
+  {
+    "id": "0f10152d-1daf-49df-a42e-589a6293b3be",
+    "slug": "crane-city",
+    "cover": "/uploads/crane-city/cover-1795638134561-cf0b55.jpg",
+    "screenshots": [
+      "/uploads/crane-city/shot-1795638134565-a48d26.jpg",
+      "/uploads/crane-city/shot-1795638134566-3a5613.jpg",
+      "/uploads/crane-city/shot-1795638134567-32eeea.jpg",
+      "/uploads/crane-city/shot-1795638134568-1ab13a.jpg",
+      "/uploads/crane-city/shot-1795638134570-2659d1.jpg"
+    ],
+    "builds": [],
+    "createdAt": "2026-11-25T20:13:21.193Z",
+    "title": "Crane City",
+    "genre": "Casual",
+    "shortDescription": "Drop swinging floors from a tower crane to stack the tallest tower you can. Perfect drops move more residents in, and every tower you finish joins your city.",
+    "description": "Crane City is a one-tap 3D tower stacker. A floor swings from the crane's hook over your building site: tap to let it go, and land it flush on the tower below.\n\nA perfect drop snaps into place, lights up the windows and moves a family in, and perfect drops in a row build a combo for even more residents. Land off-centre and the tower starts to lean and sway; miss the edge and the floor tumbles to the street. Three misses and the crane sets the roof on top.\n\nEvery tower you top out stays in your city, exactly as you built it. Your population unlocks traffic, tree-lined avenues, a fountain plaza, a park and three new tower styles: Glass Offices, an Art-Deco Hotel and the Golden Spire, each with narrower floors and more residents. Your city is saved in this browser.",
+    "controls": "Tap, click or Space: drop the floor\nArrows or tap the arrows: pick a tower style\nP or the gear: pause (resume, sound, main menu)\nM: mute",
+    "tags": [
+      "stacking",
+      "tower",
+      "city builder",
+      "one tap",
+      "3d"
+    ],
+    "orientation": "portrait",
+    "status": "published",
+    "featured": false,
+    "prerollAds": true,
+    "midrollAds": true,
+    "seoTitle": "",
+    "seoDescription": "",
+    "engine": "html5",
+    "updatedAt": "2026-11-25T20:22:14.560Z"
+  },
+  {
+    "id": "5cdfca76-f80f-4c30-b767-65aa56468cac",
+    "slug": "delivery-drift",
+    "cover": "/uploads/delivery-drift/cover-1795640769696-32fd7b.jpg",
+    "screenshots": [
+      "/uploads/delivery-drift/shot-1795640769698-f4d6ab.jpg",
+      "/uploads/delivery-drift/shot-1795640769699-437bb4.jpg",
+      "/uploads/delivery-drift/shot-1795640769700-610593.jpg",
+      "/uploads/delivery-drift/shot-1795640769701-142e36.jpg",
+      "/uploads/delivery-drift/shot-1795640769702-89aa86.jpg"
+    ],
+    "builds": [],
+    "createdAt": "2026-11-25T21:06:09.696Z",
+    "title": "Delivery Drift",
+    "genre": "Racing",
+    "shortDescription": "Drift a tiny delivery van through a cheerful town with a wobbling tower of parcels on its roof. Beat the clock, and don't drop the parcels.",
+    "description": "Delivery Drift is a 3D arcade driving game about speed and balance. Your postal van leaves the depot with a stack of parcels on the roof, and a glowing ring marks the next house waiting for its delivery.\n\nThe clock counts down from 90 seconds and every delivery adds time. Throw the van sideways with the handbrake to take corners fast, build drift score and a chain multiplier, and fill your boost. But every hard turn, hard brake and crash makes the stack sway, and parcels that slip off bounce away down the street, taking their delivery with them.\n\nEmpty the roof and head back to the depot for a taller stack and longer routes. Watch for traffic, buses and cones. Coins you earn are saved in this browser and buy garage upgrades: grip, a sturdier roof rack, a stronger engine and a bigger van.",
+    "controls": "W / Up: gas\nS / Down: brake and reverse\nA D / Left Right: steer\nSpace: handbrake drift\nP: pause\nM: mute\nPhones: on-screen steer, gas, brake and drift buttons",
+    "tags": [
+      "driving",
+      "drift",
+      "delivery",
+      "3d",
+      "arcade"
+    ],
+    "orientation": "landscape",
+    "status": "published",
+    "featured": false,
+    "prerollAds": true,
+    "midrollAds": true,
+    "seoTitle": "",
+    "seoDescription": "",
+    "engine": "html5",
+    "updatedAt": "2026-11-25T21:06:09.696Z"
   }
 ]
