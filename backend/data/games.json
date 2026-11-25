@@ -4,15 +4,16 @@
     "slug": "stunt-circuit",
     "title": "Stunt Circuit",
     "genre": "Racing",
-    "shortDescription": "A 3D arcade stunt racer. Hit ramps at speed, flip, spin and barrel roll to land the perfect run.",
-    "description": "Race a low-poly stunt car around short, fast tracks built for big air. Hit each ramp at speed, then use the air controls to flip, spin and barrel roll before you land.\n\nChase gold, silver and bronze times on every track, and pick up checkpoints so one bad landing does not end your run.",
-    "controls": "W A S D: drive\nSpace: handbrake and air roll\nBackspace: return to checkpoint\nR: restart\nEsc: pause\nM: mute",
+    "shortDescription": "A 3D arcade stunt racer. 40 tracks across 4 worlds: hit ramps, loops and boost rings, then flip, spin and barrel roll to land the perfect run.",
+    "description": "Race a low-poly stunt car across four worlds (Skyline, Desert Canyon, Frozen Peaks and Neon City), ten tracks each, with jumps, loops, banked turns and half-pipes. Hit each ramp at speed, then flip, spin and barrel roll before you land. Clean landings build a combo and give you a speed boost.\n\nBeat gold, silver and bronze times, collect the three stars on every track, fly through boost rings and smash crate stacks. Race your own ghost car, unlock five cars plus paint jobs and boost trails in the garage, take on the daily challenge, build your own tracks in the editor, or play 2-player split-screen.",
+    "controls": "W A S D or arrow keys: drive\nSpace: handbrake / drift\nIn the air: W S flip, A D spin, Space barrel roll\nBackspace: back to checkpoint\nR: restart\nEsc: pause\nM: mute\nControllers and touch controls are supported",
     "tags": [
       "3d",
       "stunts",
       "cars",
       "racing",
-      "physics"
+      "physics",
+      "split-screen"
     ],
     "orientation": "landscape",
     "status": "published",
@@ -24,14 +25,54 @@
     "engine": "html5",
     "cover": "/uploads/stunt-circuit/cover-1795558961436-64b39a.jpg",
     "screenshots": [
-      "/uploads/stunt-circuit/shot-1795558961447-538f38.jpg",
-      "/uploads/stunt-circuit/shot-1795558961452-42efa4.jpg",
-      "/uploads/stunt-circuit/shot-1795558961456-b15ba2.jpg",
-      "/uploads/stunt-circuit/shot-1795558961459-c645b3.jpg"
+      "/uploads/stunt-circuit/shot-1795621249590-7fa75a.jpg",
+      "/uploads/stunt-circuit/shot-1795621249592-27c4d1.jpg",
+      "/uploads/stunt-circuit/shot-1795621249593-98a5bf.jpg",
+      "/uploads/stunt-circuit/shot-1795621249594-e1e97f.jpg",
+      "/uploads/stunt-circuit/shot-1795621249594-bdf1e8.jpg",
+      "/uploads/stunt-circuit/shot-1795621249595-f20754.jpg"
     ],
     "builds": [],
     "createdAt": "2026-11-24T16:04:05.826Z",
-    "updatedAt": "2026-11-24T22:22:41.431Z",
-    "video": "/uploads/stunt-circuit/video-1795558961464-d9dd86.mp4"
+    "updatedAt": "2026-11-25T15:44:52.742Z",
+    "video": "/uploads/stunt-circuit/video-1795621492747-13a89e.mp4"
+  },
+  {
+    "id": "cd8c0674-d4e7-4297-9dc5-282d2ad4e6df",
+    "slug": "rocket-evolution",
+    "cover": "/uploads/rocket-evolution/cover-1795625508975-6fbef3.jpg",
+    "screenshots": [
+      "/uploads/rocket-evolution/shot-1795625508991-92cf8c.jpg",
+      "/uploads/rocket-evolution/shot-1795625508997-18f4b4.jpg",
+      "/uploads/rocket-evolution/shot-1795625509003-f10e6e.jpg",
+      "/uploads/rocket-evolution/shot-1795625509008-05f775.jpg",
+      "/uploads/rocket-evolution/shot-1795625509012-858966.jpg",
+      "/uploads/rocket-evolution/shot-1795625509015-ad7e6c.jpg",
+      "/uploads/rocket-evolution/shot-1795625509018-5e61d6.jpg",
+      "/uploads/rocket-evolution/shot-1795625509020-c03a69.jpg"
+    ],
+    "builds": [],
+    "createdAt": "2026-11-25T16:03:32.794Z",
+    "title": "Rocket Evolution",
+    "genre": "Arcade",
+    "shortDescription": "Race down the runway, pick gates to evolve your rocket, time the launch, then fly through asteroids as far as your fuel will take you.",
+    "description": "Start with a humble bottle rocket. Pick a rocket type (Speed, Heavy or Booster), then steer down the runway through gates that change your engine, fuel tank and stability. Grab coins and fuel, bolt on new parts, dodge everything in the way and evolve through five stages up to the Interplanetary Craft.\n\nAt the end of the runway, tap when the needle hits gold for a perfect launch. Then fly: weave through asteroids, meteors, drones and energy beams, chain fuel rings, brush past rocks for close call bonuses and fire your boosts when it counts.\n\nClear 12 levels across Earth, Mars, the Moon and an alien planet, each with its own look and challenges, then see how far you can get in Endless. Spend coins in the garage on engine, fuel, coin and stability upgrades and new paint. Your progress is saved in this browser.",
+    "controls": "A D or drag: steer\nW S: climb and dive in flight\nSpace: start, launch and boost\nP or Esc: pause",
+    "tags": [
+      "rocket",
+      "runner",
+      "flying",
+      "3d",
+      "arcade"
+    ],
+    "orientation": "landscape",
+    "status": "published",
+    "featured": false,
+    "prerollAds": true,
+    "midrollAds": true,
+    "seoTitle": "Rocket Evolution: build, launch and fly online",
+    "seoDescription": "Play Rocket Evolution free in your browser. Evolve a bottle rocket on the runway, time your launch and fly through meteors. No download.",
+    "engine": "html5",
+    "updatedAt": "2026-11-25T16:54:46.392Z"
   }
 ]

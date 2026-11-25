@@ -62,7 +62,8 @@ export default async function PlayPage({ params }) {
             <GamePlayer
               slug={g.slug}
               title={g.title}
-              cover={fileUrl(g.cover)}
+              // A wide cover would be badly cropped inside a tall player.
+              cover={fileUrl(g.orientation === 'portrait' ? g.screenshots[0] || g.cover : g.cover)}
               frameUrl={gameFrameUrl(g.slug)}
               orientation={g.orientation}
               preroll={g.prerollAds}
@@ -107,10 +108,18 @@ export default async function PlayPage({ params }) {
                 {paragraphs.length ? paragraphs.map((p, i) => <p key={i}>{p}</p>) : <p>{g.shortDescription}</p>}
               </div>
             </section>
+            {g.video && (
+              <section>
+                <h2>{g.title} video</h2>
+                <div className="shots" style={{ gridTemplateColumns: '1fr' }}>
+                  <video src={fileUrl(g.video)} poster={fileUrl(g.screenshots[0] || g.cover)} controls playsInline preload="none" />
+                </div>
+              </section>
+            )}
             {g.screenshots.length > 0 && (
               <section>
                 <h2>Screenshots</h2>
-                <div className="shots">
+                <div className={`shots${g.orientation === 'portrait' ? ' portrait' : ''}`}>
                   {g.screenshots.map((s, i) => (
                     <img key={s} src={fileUrl(s)} alt={`${g.title} screenshot ${i + 1}`} width="640" height="360" loading="lazy" />
                   ))}

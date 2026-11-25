@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import ConsentBar from './ConsentBar';
 
-const AdsContext = createContext({ enabled: false, settings: {}, requestAd: async () => ({ shown: false }) });
+const AdsContext = createContext({ enabled: false, settings: {}, requestAd: async () => ({ shown: false }), prepareReward: () => {} });
 export const useAds = () => useContext(AdsContext);
 
 const SCRIPT = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js';
@@ -53,7 +53,24 @@ export default function AdsProvider({ settings, children }) {
     });
   }), [enabled]);
 
-  const value = useMemo(() => ({ enabled, settings, requestAd }), [enabled, settings, requestAd]);
+  // Reward ads. onReady only fires when an ad is really available; call the function it gives
+  // from the player's "watch ad" action. onDone(true) means they watched to the end.
+  const prepareReward = useCallback((name, { onReady, onBefore, onAfter, onDone }) => {
+    if (!enabled || typeof window.adBreak !== 'function' || !ready.current) return;
+    let viewed = false;
+    window.adBreak({
+      type: 'reward',
+      name,
+      beforeReward: (showAd) => onReady(showAd),
+      beforeAd: () => onBefore?.(),
+      afterAd: () => onAfter?.(),
+      adViewed: () => { viewed = true; },
+      adDismissed: () => { viewed = false; },
+      adBreakDone: () => onDone(viewed),
+    });
+  }, [enabled]);
+
+  const value = useMemo(() => ({ enabled, settings, requestAd, prepareReward }), [enabled, settings, requestAd, prepareReward]);
 
   return (
     <AdsContext.Provider value={value}>

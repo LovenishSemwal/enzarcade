@@ -42,7 +42,8 @@ export default async function Home() {
   const popular = [...games].sort((a, b) => b.plays - a.plays).slice(0, 8);
   const genreCards = genres.filter((g) => g.count > 0).map((g) => {
     const inGenre = games.filter((x) => x.genreSlug === g.slug);
-    const art = inGenre[0]?.screenshots[0] || inGenre[0]?.cover;
+    // Tall screenshots crop badly in a wide card, so portrait games show their cover.
+    const art = (inGenre[0]?.orientation !== 'portrait' && inGenre[0]?.screenshots[0]) || inGenre[0]?.cover;
     return { ...g, art: fileUrl(art) };
   });
 

@@ -6,7 +6,8 @@ import { API_URL, formatCount } from '@/lib/site';
 const MIN_GAP_MS = 60000; // never ask for mid-game ads more often than this
 
 export default function GamePlayer({ slug, title, cover, frameUrl, orientation, preroll, midroll, plays }) {
-  const { enabled, requestAd } = useAds();
+  const { enabled, requestAd, prepareReward } = useAds();
+  const showReward = useRef(null);
   const [phase, setPhase] = useState('idle'); // idle | ad | playing
   const [run, setRun] = useState(0);
   const [fs, setFs] = useState(false);
@@ -51,6 +52,30 @@ export default function GamePlayer({ slug, title, cover, frameUrl, orientation, 
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, [phase, enabled, midroll, requestAd]);
+
+  // Reward ads the game offers (revive, extra coins). The game shows its button only after "rewardReady".
+  useEffect(() => {
+    if (phase !== 'playing' || !enabled || !midroll) return undefined;
+    const onMessage = (e) => {
+      const win = frame.current?.contentWindow;
+      if (!win || e.source !== win || e.data?.source !== 'enz') return;
+      const send = (msg) => win.postMessage({ source: 'enz', ...msg }, '*');
+      if (e.data.type === 'rewardCheck') {
+        if (showReward.current) { send({ type: 'rewardReady', ready: true }); return; }
+        prepareReward(`${slug}-reward`, {
+          onReady: (fn) => { showReward.current = fn; send({ type: 'rewardReady', ready: true }); },
+          onBefore: () => send({ type: 'pause' }),
+          onAfter: () => send({ type: 'resume' }),
+          onDone: (ok) => { showReward.current = null; send({ type: 'rewardDone', ok }); },
+        });
+      } else if (e.data.type === 'rewardShow') {
+        if (showReward.current) showReward.current();
+        else send({ type: 'rewardDone', ok: false });
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => { window.removeEventListener('message', onMessage); showReward.current = null; };
+  }, [phase, enabled, midroll, prepareReward, slug]);
 
   useEffect(() => {
     const onChange = () => setFs(document.fullscreenElement === stage.current);

@@ -36,7 +36,7 @@ export default async function GenrePage({ params }) {
         ],
       }} />
       <div className="banner">
-        {games[0] && <img src={fileUrl(games[0].screenshots[0] || games[0].cover)} alt="" />}
+        {games[0] && <img src={fileUrl((games[0].orientation !== 'portrait' && games[0].screenshots[0]) || games[0].cover)} alt="" />}
         <div className="wrap">
           <h1>{genre.name} games</h1>
           <p className="lede">Free {genre.name.toLowerCase()} games you can play right now in your browser.</p>

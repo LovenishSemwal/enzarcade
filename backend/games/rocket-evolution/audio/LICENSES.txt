@@ -1,0 +1,16 @@
+Audio in this folder (all CC0 1.0 / public domain, no attribution required; credits given as thanks)
+
+Sfx/click, purchase, error, unlock, mission, gate_good, gate_bad, part
+    Kenney - "Interface Sounds"   https://opengameart.org/content/interface-sounds   (CC0)
+Sfx/hit, Engine/engine_stage1-5, Engine/roar
+    Kenney - "Sci-fi Sounds"      https://opengameart.org/content/sci-fi-sounds      (CC0)
+Sfx/ignition
+    "50 CC0 Sci-Fi SFX"           https://opengameart.org/content/50-cc0-sci-fi-sfx  (CC0)
+Music/menu, earth, mars, moon, alien  (loudness-normalised to -18 LUFS)
+    "12 indie game music loops"   https://opengameart.org/content/12-music-loops     (CC0)
+      menu  = bgm_menu_title_1_relaxed   earth = Retro Sports bgm_stage_3
+      mars  = Super Action bgm_stage_6   moon  = Super Action bgm_stage_7   alien = bgm_space_upbeat_F
+
+Fonts/Fredoka-SemiBold.ttf: Fredoka by Milena Brandao / Hafontia, SIL Open Font License 1.1 (Fonts/Fredoka-OFL.txt),
+    instanced at weight 600 from Google Fonts' variable font.
+UIIcons/*.png: Kenney - "Game Icons" https://opengameart.org/content/game-icons (CC0)
