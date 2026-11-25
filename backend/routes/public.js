@@ -1,5 +1,6 @@
 const express = require('express');
-const { getGames, getPlays, savePlays, getSettings } = require('../data/store');
+const { getGames, getPlays, savePlays, getVisits, saveVisits, getSettings } = require('../data/store');
+const { bump } = require('../lib/visits');
 const { GENRES, genreSlug, publicGame } = require('../lib/games');
 
 const router = express.Router();
@@ -43,18 +44,42 @@ router.get('/games/:slug', (req, res) => {
   res.json({ game: publicGame(game), similar });
 });
 
-// Play counter, at most one count per IP and game per minute.
+// Counters accept one hit per IP and key in each window. IPs are kept in memory only.
 const recent = new Map();
-router.post('/games/:slug/play', (req, res) => {
-  const key = req.ip + ':' + req.params.slug;
+const allow = (key, ms) => {
   const now = Date.now();
-  if ((recent.get(key) || 0) > now - 60000) return res.json({ counted: false });
-  recent.set(key, now);
-  if (recent.size > 5000) for (const [k, t] of recent) if (t < now - 60000) recent.delete(k);
+  if ((recent.get(key) || 0) > now) return false;
+  recent.set(key, now + ms);
+  if (recent.size > 5000) for (const [k, until] of recent) if (until <= now) recent.delete(k);
+  return true;
+};
+
+// Play counter, at most one count per IP and game per minute.
+router.post('/games/:slug/play', (req, res) => {
+  if (!allow(`play:${req.ip}:${req.params.slug}`, 60000)) return res.json({ counted: false });
   if (!published().some((g) => g.slug === req.params.slug)) return res.status(404).json({ error: 'Game not found' });
   const plays = getPlays();
   plays[req.params.slug] = (plays[req.params.slug] || 0) + 1;
   savePlays(plays);
+  res.json({ counted: true });
+});
+
+// Visitor counter for the whole site (no slug) and for each game page. "visit" is a browser session,
+// "visitor" a browser seen for the first time (the site only knows this when cookies are accepted).
+const BOTS = /bot|crawl|spider|slurp|headless|lighthouse|preview/i;
+router.post('/visit', (req, res) => {
+  const { slug = null, visit, visitor } = req.body || {};
+  if (BOTS.test(req.get('user-agent') || '')) return res.json({ counted: false });
+  if (slug !== null && !published().some((g) => g.slug === slug)) return res.status(404).json({ error: 'Game not found' });
+  const hit = {
+    visit: visit === true && allow(`visit:${req.ip}:${slug}`, 10000),
+    visitor: visitor === true && allow(`visitor:${req.ip}:${slug}`, 10000),
+  };
+  if (!hit.visit && !hit.visitor) return res.json({ counted: false });
+  const all = getVisits();
+  if (slug === null) all.site = bump(all.site, hit);
+  else all.games[slug] = bump(all.games[slug], hit);
+  saveVisits(all);
   res.json({ counted: true });
 });
 

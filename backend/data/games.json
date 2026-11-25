@@ -73,6 +73,44 @@
     "seoTitle": "Rocket Evolution: build, launch and fly online",
     "seoDescription": "Play Rocket Evolution free in your browser. Evolve a bottle rocket on the runway, time your launch and fly through meteors. No download.",
     "engine": "html5",
-    "updatedAt": "2026-11-25T16:54:46.392Z"
+    "updatedAt": "2026-11-25T17:34:04.200Z",
+    "video": "/uploads/rocket-evolution/video-1795628044205-4d1570.mp4"
+  },
+  {
+    "id": "9252088b-baf9-468d-91ae-916dba1c6b61",
+    "slug": "static-dawn",
+    "cover": "/uploads/static-dawn/cover-1795627516251-3ff94b.jpg",
+    "screenshots": [
+      "/uploads/static-dawn/shot-1795627516257-ceb1b2.jpg",
+      "/uploads/static-dawn/shot-1795627516260-a2a886.jpg",
+      "/uploads/static-dawn/shot-1795627516263-a09199.jpg",
+      "/uploads/static-dawn/shot-1795627516266-2c738c.jpg",
+      "/uploads/static-dawn/shot-1795627516269-cfcd29.jpg",
+      "/uploads/static-dawn/shot-1795627516272-d5b1c7.jpg"
+    ],
+    "builds": [],
+    "createdAt": "2026-11-25T17:25:16.250Z",
+    "title": "Static Dawn",
+    "genre": "Action",
+    "shortDescription": "A 2D zombie survival game. Reach the radio, light the flare and hold the landing zone until the helicopter arrives, all before dawn.",
+    "description": "Static Dawn is an isometric zombie survival game with two modes.\n\nOne Night lasts about ten minutes. Reach the radio marked on your map, get to the landing zone, light the flare and hold your ground until the helicopter lands, all before dawn. Zombies hear everything, so sneak when you can.\n\nSandbox is endless survival. Explore a generated town, loot buildings, manage hunger, thirst, tiredness, temperature, wounds and infection, fight or sneak past zombies, craft, barricade a base and survive as many days as you can. A tutorial teaches you the basics.\n\nPlay with keyboard and mouse on a computer, or with on-screen controls on a phone held sideways. Your game is saved in this browser.",
+    "controls": "W A S D: move\nShift: sprint\nC: sneak\nE: interact\nLeft mouse: attack or shoot\nRight mouse: aim\nSpace: push zombies away\nF: flashlight\nI: inventory\nM: map\nH: survival guide\nEsc: pause",
+    "tags": [
+      "zombie",
+      "survival",
+      "isometric",
+      "horror",
+      "sandbox"
+    ],
+    "orientation": "landscape",
+    "status": "published",
+    "featured": false,
+    "prerollAds": true,
+    "midrollAds": true,
+    "seoTitle": "",
+    "seoDescription": "",
+    "engine": "html5",
+    "updatedAt": "2026-11-25T17:50:57.798Z",
+    "video": "/uploads/static-dawn/video-1795628044670-2a0f6a.mp4"
   }
 ]

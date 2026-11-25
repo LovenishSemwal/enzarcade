@@ -102,7 +102,7 @@ export default async function PlayPage({ params }) {
       <div className="wrap page">
         <div className={`detail${similar.length ? '' : ' solo'}`}>
           <div className="detail-main">
-            <section>
+            <section id="about" style={{ scrollMarginTop: 90 }}>
               <h2>About {g.title}</h2>
               <div className="prose" style={{ marginTop: 14 }}>
                 {paragraphs.length ? paragraphs.map((p, i) => <p key={i}>{p}</p>) : <p>{g.shortDescription}</p>}

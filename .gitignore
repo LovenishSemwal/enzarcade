@@ -21,6 +21,7 @@ dist/
 # Backend data files (runtime data)
 # games.json, settings.json, backend/games and backend/uploads are content and are committed
 backend/data/plays.json
+backend/data/visits.json
 backend/data/*.bak
 backend/data/*.tmp
 backend/uploads/_tmp/

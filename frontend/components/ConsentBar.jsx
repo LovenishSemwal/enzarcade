@@ -1,23 +1,25 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { CONSENT, SEEN, VISIT, YEAR, writeCookie } from '@/lib/cookies';
 
-export default function ConsentBar({ value, onChange, show }) {
+export default function ConsentBar({ value, onChange }) {
   const path = usePathname();
-  if (!show || value !== null || path.startsWith('/admin')) return null; // null = read, no choice yet
+  if (value !== null || path.startsWith('/admin')) return null; // null = read, no choice yet
   const choose = (v) => {
-    try { localStorage.setItem('enz-consent', v); } catch { /* private mode */ }
+    writeCookie(CONSENT, v, YEAR);
+    if (v !== 'all') { writeCookie(SEEN, '', 0); writeCookie(VISIT, '', 0); }
     onChange(v);
   };
   return (
-    <div className="consent" role="dialog" aria-label="Ad preferences">
+    <div className="consent" role="dialog" aria-label="Cookie choice">
       <p>
-        Ads keep these games free. Choose whether Google may use cookies to personalise them.
-        {' '}<Link href="/privacy">Privacy policy</Link>
+        <strong>Cookies on Enz Arcade.</strong> Accept to let us count unique visitors and, when ads show,
+        let Google personalise them. Games work either way.{' '}<Link href="/privacy#cookies">Privacy policy</Link>
       </p>
       <div className="row">
-        <button className="btn btn-play btn-sm" onClick={() => choose('all')}>Allow personalised ads</button>
-        <button className="btn btn-sm" onClick={() => choose('essential')}>Non-personalised only</button>
+        <button type="button" className="btn btn-play btn-sm" onClick={() => choose('all')}>Accept cookies</button>
+        <button type="button" className="btn btn-sm" onClick={() => choose('essential')}>Essential only</button>
       </div>
     </div>
   );

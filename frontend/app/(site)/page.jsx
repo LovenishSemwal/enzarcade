@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { getGames, getGenres } from '@/lib/api';
 import { fileUrl, playUrl, formatCount, SITE_URL, SITE_NAME } from '@/lib/site';
 import GameTile from '@/components/GameTile';
-import HeroMedia from '@/components/HeroMedia';
+import HeroCarousel from '@/components/HeroCarousel';
 import Showcase from '@/components/Showcase';
 import Controls from '@/components/Controls';
 import JsonLd from '@/components/JsonLd';
@@ -39,6 +39,12 @@ export default async function Home() {
   }
 
   const shots = [featured.cover, ...featured.screenshots].map(fileUrl);
+  // The hero rotates through every game that has a video, the featured one first.
+  const withVideo = [featured, ...games.filter((g) => g !== featured)].filter((g) => g.video);
+  const slides = (withVideo.length ? withVideo : [featured]).map((g) => ({
+    slug: g.slug, title: g.title, genre: g.genre, description: g.shortDescription, featured: g === featured,
+    poster: fileUrl(g.cover), video: fileUrl(g.video), href: playUrl(g.slug),
+  }));
   const popular = [...games].sort((a, b) => b.plays - a.plays).slice(0, 8);
   const genreCards = genres.filter((g) => g.count > 0).map((g) => {
     const inGenre = games.filter((x) => x.genreSlug === g.slug);
@@ -54,22 +60,7 @@ export default async function Home() {
         potentialAction: { '@type': 'SearchAction', target: `${SITE_URL}/games?q={query}`, 'query-input': 'required name=query' },
       }} />
 
-      <section className="hero has-hero">
-        <HeroMedia poster={fileUrl(featured.cover)} video={fileUrl(featured.video)} alt={`${featured.title} gameplay`} />
-        <div className="wrap hero-body reveal">
-          <p className="hero-meta">
-            <span className="badge hot">{featured.featured ? 'Featured game' : 'Latest game'}</span>
-            <span className="badge">{featured.genre}</span>
-            {featured.plays >= SHOW_PLAYS_FROM && <span className="badge">{formatCount(featured.plays)} plays</span>}
-          </p>
-          <h1>{featured.title}</h1>
-          <p className="lede">{featured.shortDescription}</p>
-          <div className="hero-actions">
-            <Link href={playUrl(featured.slug)} className="btn btn-play btn-lg"><span className="ico-play" aria-hidden="true" />Play free</Link>
-            <a href="#inside" className="btn btn-lg">See the game</a>
-          </div>
-        </div>
-      </section>
+      <HeroCarousel slides={slides} />
 
       <section id="inside" className="section">
         <div className="wrap">

@@ -1,5 +1,5 @@
 // games.json and settings.json are content: committed to git and changed through code.
-// plays.json is runtime data written by the live site, so a deploy never overwrites it.
+// plays.json and visits.json are runtime data written by the live site, so a deploy never overwrites them.
 // JSON-file persistence. Writes are atomic (temp file + rename) and keep one .bak copy.
 // ponytail: single-process JSON store; move to SQLite if concurrent writes or >5k games.
 const fs = require('fs');
@@ -11,6 +11,7 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 const GAMES_FILE = path.join(DATA_DIR, 'games.json');
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 const PLAYS_FILE = path.join(DATA_DIR, 'plays.json');
+const VISITS_FILE = path.join(DATA_DIR, 'visits.json');
 
 const DEFAULT_SETTINGS = {
   siteName: 'Enz Arcade',
@@ -46,7 +47,11 @@ const saveGames = (games) => write(GAMES_FILE, games);
 const getPlays = () => read(PLAYS_FILE, {});
 const savePlays = (p) => write(PLAYS_FILE, p);
 
+// Totals and per-day numbers only; nothing about who visited is stored.
+const getVisits = () => ({ site: {}, games: {}, ...read(VISITS_FILE, {}) });
+const saveVisits = (v) => write(VISITS_FILE, v);
+
 const getSettings = () => ({ ...DEFAULT_SETTINGS, ...read(SETTINGS_FILE, {}) });
 const saveSettings = (s) => write(SETTINGS_FILE, { ...DEFAULT_SETTINGS, ...s });
 
-module.exports = { getGames, saveGames, getPlays, savePlays, getSettings, saveSettings, DEFAULT_SETTINGS };
+module.exports = { getGames, saveGames, getPlays, savePlays, getVisits, saveVisits, getSettings, saveSettings, DEFAULT_SETTINGS };

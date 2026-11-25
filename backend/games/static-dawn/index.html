@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0b0c0e">
+  <title>Static Dawn</title>
+  <link rel="stylesheet" href="src/ui/style.css">
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <div id="boot">STATIC DAWN<br><small>Loading...</small></div>
+  <canvas id="game"></canvas>
+  <div id="crt"></div>
+  <div id="ui"></div>
+
+  <!-- pure simulation (also loaded by the Node tests) -->
+  <script src="src/core/rng.js"></script>
+  <script src="src/core/config.js"></script>
+  <script src="src/world/tiles.js"></script>
+  <script src="src/world/world.js"></script>
+  <script src="src/core/path.js"></script>
+  <script src="src/world/gen.js"></script>
+  <script src="src/world/decay.js"></script>
+  <script src="src/world/floors.js"></script>
+  <script src="src/sim/items.js"></script>
+  <script src="src/sim/inventory.js"></script>
+  <script src="src/sim/loot.js"></script>
+  <script src="src/sim/noise.js"></script>
+  <script src="src/sim/survival.js"></script>
+  <script src="src/sim/building.js"></script>
+  <script src="src/sim/crafting.js"></script>
+  <script src="src/sim/combat.js"></script>
+  <script src="src/sim/zombies.js"></script>
+  <script src="src/sim/vehicles.js"></script>
+  <script src="src/sim/player.js"></script>
+  <script src="src/sim/time.js"></script>
+  <script src="src/sim/events.js"></script>
+  <script src="src/sim/tutorial.js"></script>
+  <script src="src/sim/mission.js"></script>
+  <script src="src/sim/game.js"></script>
+  <script src="src/sim/save.js"></script>
+
+  <!-- rendering, sound, interface -->
+  <script src="src/render/sprites.js"></script>
+  <script src="src/render/actors.js"></script>
+  <script src="src/render/view.js"></script>
+  <script src="src/render/lighting.js"></script>
+  <script src="src/render/fx.js"></script>
+  <script src="src/audio/audio.js"></script>
+  <script src="src/ui/hud.js"></script>
+  <script src="src/ui/panels.js"></script>
+  <script src="src/ui/map.js"></script>
+  <script src="src/ui/menus.js"></script>
+  <script src="src/ui/touch.js"></script>
+  <script src="src/ui/tutorial-ui.js"></script>
+  <script src="src/platform/yt.js"></script>
+  <script src="src/main.js"></script>
+  <script src="enz.js"></script>
+</body>
+</html>

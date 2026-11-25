@@ -3,7 +3,7 @@ const GENRES = [
   'Racing', 'Shooter', 'Simulation', 'Sports', 'Strategy', '3D',
 ];
 const genreSlug = (g) => String(g).toLowerCase();
-const RESERVED_SLUGS = new Set(['new', 'admin', 'api', 'genre', 'g']);
+const RESERVED_SLUGS = new Set(['site', 'new', 'admin', 'api', 'genre', 'g']);
 
 const slugify = (s) =>
   String(s || '').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '')

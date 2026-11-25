@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import BrandMark from './BrandMark';
+import CookieSettings from './CookieSettings';
 import { getGenres } from '@/lib/api';
 
 export default async function Footer() {
@@ -31,6 +32,7 @@ export default async function Footer() {
             <ul>
               <li><Link href="/privacy">Privacy</Link></li>
               <li><Link href="/terms">Terms</Link></li>
+              <li><CookieSettings /></li>
             </ul>
           </nav>
         </div>

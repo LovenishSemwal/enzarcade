@@ -1,6 +1,8 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import ConsentBar from './ConsentBar';
+import VisitTracker from './VisitTracker';
+import { CONSENT, readCookie } from '@/lib/cookies';
 
 const AdsContext = createContext({ enabled: false, settings: {}, requestAd: async () => ({ shown: false }), prepareReward: () => {} });
 export const useAds = () => useContext(AdsContext);
@@ -15,8 +17,16 @@ export default function AdsProvider({ settings, children }) {
   const ready = useRef(false);
 
   useEffect(() => {
-    try { setConsent(localStorage.getItem('enz-consent') || null); } catch { setConsent(null); }
+    setConsent(readCookie(CONSENT));
+    const reopen = () => setConsent(null);
+    window.addEventListener('enz:cookies', reopen);
+    return () => window.removeEventListener('enz:cookies', reopen);
   }, []);
+
+  // Also applies a changed choice after the ad script has loaded.
+  useEffect(() => {
+    if (window.adsbygoogle) window.adsbygoogle.requestNonPersonalizedAds = consent === 'all' ? 0 : 1;
+  }, [consent]);
 
   useEffect(() => {
     if (!enabled || consent === undefined || document.getElementById('enz-adsense')) return;
@@ -75,7 +85,8 @@ export default function AdsProvider({ settings, children }) {
   return (
     <AdsContext.Provider value={value}>
       {children}
-      <ConsentBar value={consent} onChange={setConsent} show={enabled} />
+      <VisitTracker consent={consent} />
+      <ConsentBar value={consent} onChange={setConsent} />
     </AdsContext.Provider>
   );
 }
