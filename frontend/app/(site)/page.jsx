@@ -3,8 +3,6 @@ import { getGames, getGenres } from '@/lib/api';
 import { fileUrl, playUrl, formatCount, SITE_URL, SITE_NAME } from '@/lib/site';
 import GameTile from '@/components/GameTile';
 import HeroCarousel from '@/components/HeroCarousel';
-import Showcase from '@/components/Showcase';
-import Controls from '@/components/Controls';
 import JsonLd from '@/components/JsonLd';
 
 export const metadata = {
@@ -38,7 +36,7 @@ export default async function Home() {
     );
   }
 
-  const shots = [featured.cover, ...featured.screenshots].map(fileUrl);
+  const shots = [featured.cover, ...featured.screenshots].map(fileUrl); // the closing banner uses the last one
   // The hero rotates through every game that has a video, the featured one first.
   const withVideo = [featured, ...games.filter((g) => g !== featured)].filter((g) => g.video);
   const slides = (withVideo.length ? withVideo : [featured]).map((g) => ({
@@ -61,20 +59,6 @@ export default async function Home() {
       }} />
 
       <HeroCarousel slides={slides} />
-
-      <section id="inside" className="section">
-        <div className="wrap">
-          <div className="section-head"><h2>Inside {featured.title}</h2></div>
-          <div className="showcase">
-            <Showcase title={featured.title} images={shots} />
-            <div className="show-side">
-              {featured.description && <p className="lede">{featured.description.split(/\n{2,}/)[0]}</p>}
-              <Controls text={featured.controls} />
-              <Link href={playUrl(featured.slug)} className="btn btn-play"><span className="ico-play" aria-hidden="true" />Play {featured.title}</Link>
-            </div>
-          </div>
-        </div>
-      </section>
 
       {games.length > 1 && (
         <section className="section">

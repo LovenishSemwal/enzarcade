@@ -1,0 +1,690 @@
+<!doctype html>
+<!-- PROTOTYPE - NOT FOR PRODUCTION -->
+<!-- Question: is bending a football round walls, windmills and keepers satisfying enough to play the next hole? -->
+<!-- Date: 2026-11-26 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Goal Golf</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1426; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  body { font-variant-numeric: tabular-nums; }
+  #stage { position: relative; margin: 0 auto; }
+  #stage canvas { position: absolute; left: 0; top: 0; display: block; }
+  @font-face { font-family: "Fredoka"; src: url("vendor/fonts/Fredoka-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: block; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="world"></canvas><canvas id="game"></canvas></div>
+<script src="vendor/three.js"></script>
+<script src="config.js"></script>
+<script src="sim.js"></script>
+<script src="models.js"></script>
+<script>
+'use strict';
+// ---- Built to be checked ----------------------------------------------------------------
+const params = new URLSearchParams(location.search);
+const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value });
+const STEP = 1 / 60;
+const W = 1280, H = 720;
+const FONT = '"Fredoka", "Trebuchet MS", "Segoe UI", Arial, sans-serif';
+if (document.fonts) document.fonts.load('600 20px Fredoka');
+const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 };
+const CHEAP = params.get('render') === 'cheap';
+let vseed = 977; // looks only (confetti, scenery): gameplay is fully deterministic
+function vr() { vseed = (vseed + 0x6D2B79F5) | 0; let t = Math.imul(vseed ^ (vseed >>> 15), vseed | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+const events = [];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = k => k * k * (3 - 2 * k);
+const HOLES = SIM.HOLES, R = SIM.BALL_R;
+
+// ---- Screen: a 16:9 stage, the 3D world under a 2D HUD ---------------------------------------
+const stage = document.getElementById('stage');
+const worldCanvas = document.getElementById('world');
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const T = THREE, MOD = window.MODELS;
+const renderer = new T.WebGLRenderer({ canvas: worldCanvas, antialias: !CHEAP });
+renderer.shadowMap.enabled = !CHEAP; renderer.shadowMap.type = T.PCFShadowMap;
+const camera = new T.PerspectiveCamera(46, W / H, 0.5, 600);
+function fit() {
+  const k = Math.min(innerWidth / W, innerHeight / H), cw = Math.round(W * k), ch = Math.round(H * k);
+  stage.style.width = cw + 'px'; stage.style.height = ch + 'px';
+  stage.style.marginTop = Math.max(0, Math.floor((innerHeight - ch) / 2)) + 'px';
+  const r = k * (devicePixelRatio || 1);
+  canvas.width = Math.round(W * r); canvas.height = Math.round(H * r);
+  canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
+  ctx.setTransform(r, 0, 0, r, 0, 0);
+  renderer.setPixelRatio(CHEAP ? 0.5 : Math.min(2, devicePixelRatio || 1));
+  renderer.setSize(cw, ch, false);
+  worldCanvas.style.width = cw + 'px'; worldCanvas.style.height = ch + 'px';
+}
+addEventListener('resize', fit); fit();
+
+// ---- Saved progress: this browser only, no login --------------------------------------------
+const SAVE_KEY = 'goal-golf-save-v1';
+function loadSave() {
+  const base = { unlocked: 1, stars: {}, best: {}, skin: 'classic', goals: 0, finished: 0, muted: false };
+  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && typeof s === 'object') return { ...base, ...s }; } catch (e) { /* private mode */ }
+  return base;
+}
+let save = loadSave();
+function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* private mode */ } }
+addEventListener('pagehide', persist);
+const totalStars = () => Object.values(save.stars).reduce((a, b) => a + b, 0);
+const SKIN_LIST = [{ id: 'classic', name: 'Classic', need: 0 }, { id: 'gold', name: 'Gold', need: 12 }, { id: 'neon', name: 'Neon', need: 22 }, { id: 'fire', name: 'Fire', need: 30 }];
+
+// ---- Input: drag anywhere to aim, the bend bar, keys ------------------------------------------
+const down = new Set(), hit = new Set();
+const pressed = code => hit.has(code);
+const taps = [];
+let drag = null, bendDrag = null; // drag: {id, sx, sy, x, y}
+const BEND = { x: 420, y: 646, w: 440, h: 44 };
+const TOUCH = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); // keyboard help is hidden on phones
+let buttons = [];
+function button(x, y, w, h, fn) { buttons.push({ x, y, w, h, fn }); }
+const inRect = (p, z, pad = 0) => p.x >= z.x - pad && p.x <= z.x + z.w + pad && p.y >= z.y - pad && p.y <= z.y + z.h + pad;
+function takeTaps() {
+  while (taps.length) {
+    const t = taps.shift();
+    for (let i = buttons.length - 1; i >= 0; i--) { if (inRect(t, buttons[i])) { buttons[i].fn(); break; } }
+  }
+}
+function toHud(e) { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+addEventListener('keydown', e => {
+  startAudio();
+  if (!e.repeat) { down.add(e.code); hit.add(e.code); }
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+});
+addEventListener('keyup', e => down.delete(e.code));
+const setBend = x => { const v = clamp((x - (BEND.x + BEND.w / 2)) / (BEND.w / 2 - 22), -1, 1); state.curve = Math.abs(v) < 0.07 ? 0 : v; };
+canvas.addEventListener('pointerdown', e => {
+  startAudio(); e.preventDefault();
+  const p = toHud(e);
+  if (scene === 'play') {
+    if (inRect(p, BEND, 18)) { bendDrag = e.pointerId; setBend(p.x); return; }
+    if (state.mode === 'intro') { state.introT = 99; return; }
+    if (buttons.some(b => inRect(p, b))) { taps.push(p); return; }
+    if (state.mode === 'aim' && !drag) { drag = { id: e.pointerId, sx: p.x, sy: p.y, x: p.x, y: p.y }; try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* synthetic event */ } }
+    return;
+  }
+  taps.push(p);
+});
+canvas.addEventListener('pointermove', e => {
+  const p = toHud(e);
+  if (bendDrag === e.pointerId) setBend(p.x);
+  if (drag && drag.id === e.pointerId) { drag.x = p.x; drag.y = p.y; }
+});
+addEventListener('pointerup', e => {
+  if (bendDrag === e.pointerId) { bendDrag = null; sfx('click'); }
+  if (drag && drag.id === e.pointerId) {
+    const a = aimFromDrag(); drag = null;
+    if (a && scene === 'play' && state.mode === 'aim') doKick(a.angle, a.power);
+  }
+});
+addEventListener('pointercancel', () => { drag = null; bendDrag = null; });
+addEventListener('blur', () => { down.clear(); drag = null; bendDrag = null; });
+// Pull back like a catapult: the kick goes the opposite way to the drag.
+function aimFromDrag() {
+  if (!drag) return null;
+  const dx = drag.sx - drag.x, dy = drag.sy - drag.y, len = Math.hypot(dx, dy);
+  if (len < tune.dragDead) return null;
+  return { angle: Math.atan2(dx, -dy), power: clamp((len - tune.dragDead) / (tune.dragFull - tune.dragDead), 0, 1) };
+}
+
+// ---- Audio: CC0 recordings (assets/audio/CREDITS.md) -------------------------------------------
+const SOUND_FILES = { kick: 3, board: 2, wall: 2, post: 1, keeper: 2, dummy: 2, mill: 2, mud: 2, net: 1, goal: 1, star: 1, fail: 1, click: 1, buzz: 1, swish: 1, unlock: 1, cup: 1, whistle: 1 };
+const SOUND_VOL = { kick: 0.85, board: 0.45, wall: 0.6, post: 0.65, keeper: 0.75, dummy: 0.6, mill: 0.65, mud: 0.45, net: 0.7, goal: 0.85, star: 0.55, fail: 0.6, click: 0.4, buzz: 0.4, swish: 0.4, unlock: 0.6, cup: 0.8, whistle: 0.45 };
+const soundNames = [];
+for (const [k, n] of Object.entries(SOUND_FILES)) for (let i = 1; i <= n; i++) soundNames.push(n === 1 ? k : k + i);
+const soundUrl = n => `assets/audio/${n}.mp3`;
+const rawSounds = {};
+const soundsFetched = location.protocol === 'file:' ? Promise.resolve(false)
+  : Promise.all(soundNames.map(n => fetch(soundUrl(n)).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(n)))).then(b => { rawSounds[n] = b; }))).then(() => true, () => false);
+let audio = null, muted = save.muted, voices = 0;
+const buffers = {}, elements = {}, lastSfx = {}, music = {};
+function startAudio() {
+  if (!audio) {
+    const ac = window.GAME_AUDIO || new (window.AudioContext || window.webkitAudioContext)();
+    const out = ac.createGain(); out.gain.value = muted ? 0 : tune.volume;
+    out.connect(ac.destination); audio = { ac, out, mode: 'loading' };
+    const useElements = () => { for (const n of soundNames) { const el = new Audio(soundUrl(n)); el.preload = 'auto'; elements[n] = el; } audio.mode = 'elements'; };
+    soundsFetched.then(ok => {
+      if (!ok) { useElements(); return; }
+      Promise.all(soundNames.map(n => ac.decodeAudioData(rawSounds[n].slice(0)).then(b => { buffers[n] = b; }))).then(() => { audio.mode = 'buffers'; }, useElements);
+    });
+    for (const k of ['play', 'menu']) { const el = new Audio(soundUrl('music-' + k)); el.loop = true; el.preload = 'auto'; el.volume = 0; music[k] = el; }
+  }
+  if (audio.ac.state === 'suspended') audio.ac.resume();
+  updateMusic();
+}
+function sfx(name, { vol = 1, rate = 0, delay = 0 } = {}) {
+  if (!audio || muted || audio.mode === 'loading') return;
+  const now = clock.now();
+  if (!delay && lastSfx[name] && now - lastSfx[name] < 0.08) return;
+  lastSfx[name] = now;
+  const n = SOUND_FILES[name]; if (!n) return;
+  const file = n === 1 ? name : name + (1 + Math.floor(vr() * n)), r = rate || (n > 1 ? 0.93 + vr() * 0.14 : 1), v = vol * SOUND_VOL[name];
+  if (audio.mode === 'buffers') {
+    const b = buffers[file]; if (!b || voices > 24) return;
+    const src = audio.ac.createBufferSource(), g = audio.ac.createGain();
+    src.buffer = b; src.playbackRate.value = r; g.gain.value = v; src.connect(g).connect(audio.out);
+    voices++; src.onended = () => { voices--; }; src.start(audio.ac.currentTime + delay);
+  } else {
+    const el = elements[file]; if (!el) return;
+    const go = () => { const c = el.cloneNode(); c.volume = clamp(v * tune.volume, 0, 1); c.playbackRate = r; c.play().catch(() => {}); };
+    delay ? setTimeout(go, delay * 1000) : go();
+  }
+}
+function updateMusic() {
+  if (!audio || !music.play) return;
+  const want = scene === 'play' || scene === 'pause' ? 'play' : 'menu', hidden = document.visibilityState === 'hidden';
+  for (const [k, el] of Object.entries(music)) {
+    const on = k === want && !muted && !hidden;
+    el.volume = on ? clamp((scene === 'pause' ? 0.12 : k === 'menu' ? 0.34 : 0.24) * tune.volume, 0, 1) : 0;
+    if (on && el.paused) el.play().catch(() => {});
+    if (!on && !el.paused) el.pause();
+  }
+}
+function setMuted(m) { muted = m; if (audio) audio.out.gain.value = m ? 0 : tune.volume; updateMusic(); }
+function toggleSound() { setMuted(!muted); if (!enz.adPaused) { save.muted = muted; persist(); } }
+document.addEventListener('visibilitychange', () => { if (document.hidden) { persist(); drag = null; if (scene === 'play') scene = 'pause'; } updateMusic(); });
+
+// ---- The 3D world -------------------------------------------------------------------------------
+const world = new T.Scene();
+{
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, '#0e2250'); g.addColorStop(0.55, '#3f6fb5'); g.addColorStop(1, '#f2b87a');
+  x.fillStyle = g; x.fillRect(0, 0, 4, 256);
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; world.background = t;
+}
+world.fog = new T.Fog(0x587fb8, 70, 190);
+world.add(new T.HemisphereLight(0xe8f2ff, 0x3d6b3a, 1.5));
+const sun = new T.DirectionalLight(0xfff1d6, 2.1);
+sun.castShadow = !CHEAP; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006;
+Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 30, bottom: -30, near: 1, far: 90 });
+sun.position.set(-14, 30, 12); world.add(sun); world.add(sun.target);
+const apron = new T.Mesh(new T.PlaneGeometry(400, 400), MOD.M(0x2f7a33)); apron.rotation.x = -Math.PI / 2; apron.position.y = -0.03; apron.receiveShadow = true; world.add(apron);
+
+let holeGroup = null, view = null; // the current hole's models
+function srand(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
+function buildHole(i) {
+  if (holeGroup) { world.remove(holeGroup); holeGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  const h = HOLES[i], g = new T.Group(); holeGroup = g; world.add(g);
+  const rnd = srand(101 + i * 77), gz = -h.len / 2;
+  view = { walls: [], movers: [], mills: [], keepers: [], stands: [] };
+  const put = (m, x, y, z, ry = 0) => { m.position.set(x, y, z); m.rotation.y = ry; g.add(m); return m; };
+  put(MOD.pitch(h.w, h.len), 0, 0, 0);
+  put(MOD.penaltyBox(h.goal.w), h.goal.x, 0, gz);
+  // low boards round the pitch, open at the goal mouth
+  const edge = (len, x, z, ry, k) => put(MOD.board(len, 0.3, k, 0.55), x, 0, z, ry);
+  edge(h.len + 0.6, -h.w / 2 - 0.16, 0, Math.PI / 2, 0); edge(h.len + 0.6, h.w / 2 + 0.16, 0, Math.PI / 2, 2);
+  edge(h.w, 0, h.len / 2 + 0.16, 0, 1);
+  const lw = h.goal.x - h.goal.w / 2 + h.w / 2, rw = h.w / 2 - (h.goal.x + h.goal.w / 2);
+  if (lw > 0.2) edge(lw, -h.w / 2 + lw / 2, gz - 0.16, 0, 3);
+  if (rw > 0.2) edge(rw, h.w / 2 - rw / 2, gz - 0.16, 0, 1);
+  view.goal = put(MOD.goal(h.goal.w, SIM.GOAL_DEPTH), h.goal.x, 0, gz);
+  (h.walls || []).forEach(([x, z, w, d, turn = 0], k) => put(MOD.board(w, d, k + 1), x, 0, z, -turn));
+  (h.movers || []).forEach(([x, z, w, d]) => view.movers.push(put(MOD.mover(w, d), x, 0, z)));
+  (h.mills || []).forEach(([x, z, arm]) => view.mills.push(put(MOD.windmill(arm), x, 0, z)));
+  (h.keepers || []).forEach(([x, z]) => view.keepers.push(put(MOD.keeper(), x, 0, z)));
+  (h.dummies || []).forEach(([x, z]) => put(MOD.dummy(), x, 0, z));
+  (h.mud || []).forEach(([x, z, r]) => put(MOD.mud(r, rnd), x, 0, z));
+  for (const sx of [-1, 1]) put(MOD.flag(), sx * (h.w / 2 - 0.15), 0, h.len / 2 - 0.15);
+  // the stadium
+  const behind = MOD.stand(h.w + 14, 6, rnd); put(behind, 0, 0, gz - 6); view.stands.push(behind);
+  for (const sx of [-1, 1]) { const s = MOD.stand(h.len + 8, 4, rnd); put(s, sx * (h.w / 2 + 4.2), 0, 0, -sx * Math.PI / 2); view.stands.push(s); }
+  for (const sx of [-1, 1]) for (const [z, k] of [[gz - 9, 1], [h.len * 0.2, 0.9]]) { const f = MOD.floodlight(); f.scale.setScalar(k); put(f, sx * (h.w / 2 + 9.5), 0, z, sx > 0 ? -0.5 : 0.5); }
+}
+
+const ballRoot = new T.Group(); world.add(ballRoot);
+let ballMesh = null, ballSkin = '';
+function dressBall() {
+  if (ballSkin === save.skin && ballMesh) return;
+  if (ballMesh) { ballRoot.remove(ballMesh); ballMesh.geometry.dispose(); }
+  ballSkin = save.skin; ballMesh = MOD.ball(R, save.skin); ballRoot.add(ballMesh);
+}
+const ringMesh = new T.Mesh(new T.RingGeometry(R * 1.55, R * 1.9, 40), new T.MeshBasicMaterial({ color: 0xffe36a, transparent: true, opacity: 0.9, depthWrite: false }));
+ringMesh.rotation.x = -Math.PI / 2; world.add(ringMesh);
+// the aim line: dots along the real path the kick will take, bend included
+const dots = [];
+for (let i = 0; i < 26; i++) { const m = new T.Mesh(new T.SphereGeometry(0.11, 8, 6), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false })); m.visible = false; world.add(m); dots.push(m); }
+const bits = []; // confetti and grass
+const bitGeo = new T.PlaneGeometry(0.16, 0.24);
+for (let i = 0; i < 220; i++) { const m = new T.Mesh(bitGeo, new T.MeshBasicMaterial({ color: 0xffffff, side: T.DoubleSide, transparent: true })); m.visible = false; world.add(m); bits.push({ mesh: m, life: 0 }); }
+let bitNext = 0;
+function burst(x, y, z, n, colors, speed, up, size = 1, life = 1.4, gravity = 9) {
+  for (let i = 0; i < n; i++) {
+    const b = bits[bitNext = (bitNext + 1) % bits.length];
+    Object.assign(b, { x, y, z, vx: (vr() - 0.5) * speed, vy: up * (0.4 + vr()), vz: (vr() - 0.5) * speed, life: life * (0.6 + vr() * 0.6), max: life, spin: 3 + vr() * 9, g: gravity });
+    b.mesh.material.color.setHex(colors[Math.floor(vr() * colors.length)]); b.mesh.scale.setScalar(size * (0.6 + vr() * 0.7)); b.mesh.visible = true;
+  }
+}
+function updateBits(dt) {
+  for (const b of bits) {
+    if (b.life <= 0) continue;
+    b.life -= dt; if (b.life <= 0) { b.mesh.visible = false; continue; }
+    b.vy -= b.g * dt; b.vx *= 0.985; b.vz *= 0.985; b.x += b.vx * dt; b.y = Math.max(0.03, b.y + b.vy * dt); b.z += b.vz * dt;
+    b.mesh.position.set(b.x, b.y, b.z); b.mesh.rotation.x += b.spin * dt; b.mesh.rotation.y += b.spin * 0.7 * dt;
+    b.mesh.material.opacity = Math.min(1, b.life * 2.5);
+  }
+}
+
+// ---- The match ---------------------------------------------------------------------------------
+let scene = 'title', state;
+function freshState(i) {
+  const h = HOLES[i];
+  return { hole: i, t: 0, mode: 'aim', modeT: 0, introT: 0, ball: { x: h.start[0], z: h.start[1], vx: 0, vz: 0, spin: 0, rest: 1 }, kicks: 0, maxKicks: h.shots, curve: 0,
+    keyAngle: 0, keyPower: 0.6, usedKeys: false, popup: null, shake: 0, excite: 0, stars: 0, newUnlock: '', usedReward: false, tipT: 6, rollT: 0, trailT: 0, mudT: 0, cam: null, goalY: R, netPulse: 0, lastResult: null };
+}
+function startHole(i) {
+  state = freshState(i); dressBall(); buildHole(i);
+  state.mode = 'intro'; scene = 'play'; drag = null; sfx('whistle'); events.push({ type: 'hole', n: i + 1 });
+}
+function toMenu() { scene = 'title'; drag = null; state = freshState(Math.min(save.unlocked, HOLES.length) - 1); buildHole(state.hole); dressBall(); }
+function popup(title, sub = '', color = 'gold', time = 1.5) { state.popup = { title, sub, color, t: time, max: time }; }
+function doKick(angle, power) {
+  if (state.mode !== 'aim' || state.kicks >= state.maxKicks) return;
+  SIM.kick(state.ball, angle, power, state.curve, tune);
+  state.kicks++; state.mode = 'roll'; state.modeT = 0; state.tipT = 0;
+  sfx('kick', { vol: 0.55 + 0.45 * power }); if (power > 0.6) sfx('swish', { delay: 0.08 });
+  burst(state.ball.x, 0.1, state.ball.z, 10 + Math.round(power * 14), [0x5fc24a, 0x3f9b3a, 0x8fdc6a], 3 + power * 3, 2.5, 0.55, 0.6);
+  events.push({ type: 'kick', angle, power, curve: state.curve });
+}
+const HIT_SOUND = { board: 'board', wall: 'wall', mover: 'wall', keeper: 'keeper', dummy: 'dummy', mill: 'mill', hub: 'wall', post: 'post' };
+function onHits(hits) {
+  for (const h of hits) {
+    const k = HIT_SOUND[h.kind]; if (!k) continue;
+    sfx(k, { vol: clamp(h.speed / 14, 0.2, 1) });
+    if (h.speed > 6) { state.shake = Math.min(0.35, h.speed / 60); burst(h.x, 0.5, h.z, 6, [0xffffff, 0xffe36a], 4, 2, 0.4, 0.4); }
+    if (state.mode === 'roll') {
+      if (h.kind === 'keeper' && h.speed > 3) { popup('SAVED!', 'The keeper got there', '#9ff58a', 1.1); state.excite = Math.max(state.excite, 0.45); }
+      if (h.kind === 'post' && h.speed > 4) { popup('OFF THE POST!', '', '#ffffff', 1); state.excite = Math.max(state.excite, 0.5); }
+    }
+  }
+}
+function scoreGoal() {
+  const i = state.hole, h = HOLES[i], stars = state.kicks < h.par ? 3 : state.kicks === h.par ? 2 : 1;
+  const before = totalStars();
+  state.mode = 'goal'; state.modeT = 0; state.stars = stars; state.excite = 1; state.netPulse = 1; state.shake = 0.4;
+  const prevBest = save.best[i];
+  save.stars[i] = Math.max(save.stars[i] || 0, stars); save.best[i] = Math.min(prevBest || 99, state.kicks); save.goals++;
+  save.unlocked = Math.max(save.unlocked, Math.min(HOLES.length, i + 2));
+  if (i === HOLES.length - 1) save.finished++;
+  const gained = SKIN_LIST.filter(s => s.need > before && s.need <= totalStars()).pop();
+  state.newUnlock = gained ? gained.name : '';
+  persist();
+  popup('GOAL!', state.kicks === 1 ? 'First-time strike!' : `Scored in ${state.kicks} kicks`, 'gold', 2.4);
+  sfx('net'); sfx('goal', { delay: 0.12 });
+  burst(h.goal.x, 2.6, -h.len / 2 + 1, 130, [0xffd23a, 0xff5a4a, 0x4fd2e6, 0xffffff, 0x7ad35a], 11, 6, 1.1, 2.6, 6);
+  events.push({ type: 'goal', hole: i + 1, kicks: state.kicks, stars });
+}
+function stepPhysics(dt) {
+  const h = HOLES[state.hole], b = state.ball, hits = [];
+  const res = SIM.stepBall(h, b, state.t, dt, tune, hits);
+  onHits(hits);
+  if (res === 'goal' && state.mode !== 'goal') scoreGoal();
+}
+function updatePlay(dt) {
+  state.t += dt; state.modeT += dt;
+  if (pressed('KeyP') || pressed('Escape')) { scene = 'pause'; drag = null; return; }
+  takeTaps();
+  if (scene !== 'play') return;
+  if (state.popup) { state.popup.t -= dt; if (state.popup.t <= 0) state.popup = null; }
+  state.shake = Math.max(0, state.shake - dt * 1.4); state.excite = Math.max(0, state.excite - dt * 0.28); state.netPulse = Math.max(0, state.netPulse - dt * 1.6);
+  if (state.tipT > 0 && state.mode !== 'intro') state.tipT -= dt;
+  updateBits(dt);
+  if (state.mode === 'intro') { state.introT += dt; if (state.introT > 2.6 || pressed('Space') || pressed('Enter')) { state.mode = 'aim'; state.modeT = 0; } return; }
+  const b = state.ball, h = HOLES[state.hole];
+  if (state.mode === 'goal') { // the ball settles into the back of the net
+    const back = -h.len / 2 - SIM.GOAL_DEPTH + R + 0.1;
+    b.x += b.vx * dt; b.z += b.vz * dt; b.vx *= Math.exp(-3 * dt); b.vz *= Math.exp(-3 * dt);
+    if (b.z < back) { b.z = back; b.vz = Math.abs(b.vz) * 0.12; }
+    b.x = clamp(b.x, h.goal.x - h.goal.w / 2 + R, h.goal.x + h.goal.w / 2 - R);
+    if (state.modeT > 2.5) openResult();
+    return;
+  }
+  stepPhysics(dt);
+  if (state.mode === 'goal') return;
+  const sp = Math.hypot(b.vx, b.vz);
+  // grass kicked up behind a fast ball, brown splashes in mud
+  const inMud = (h.mud || []).some(([x, z, r]) => (b.x - x) ** 2 + (b.z - z) ** 2 < r * r);
+  state.trailT -= dt;
+  if (sp > 5 && state.trailT <= 0) { state.trailT = 0.045; burst(b.x, 0.08, b.z, 2, inMud ? [0x6b4a2a, 0x4a311c] : [0x7fd65e, 0xbdf09a], 1.6, 1.4, inMud ? 0.7 : 0.4, 0.45); }
+  state.mudT -= dt; if (inMud && sp > 2 && state.mudT <= 0) { state.mudT = 0.22; sfx('mud'); }
+  if (state.mode === 'roll') {
+    if (b.rest > 0.35 || state.modeT > 14) {
+      if (state.kicks >= state.maxKicks) { state.mode = 'fail'; state.modeT = 0; popup('OUT OF KICKS', '', '#ff8a6a', 1.5); sfx('fail'); }
+      else { state.mode = 'aim'; state.modeT = 0; state.keyAngle = Math.atan2(h.goal.x - b.x, b.z + h.len / 2); }
+    }
+  } else if (state.mode === 'fail') { if (state.modeT > 1.6) openFail(); }
+  else if (state.mode === 'aim') {
+    if (b.rest === 0 && sp > 1.5) { state.mode = 'roll'; state.modeT = 0; drag = null; return; } // a sail or a board knocked it
+    const turn = (down.has('ArrowRight') ? 1 : 0) - (down.has('ArrowLeft') ? 1 : 0), pow = (down.has('ArrowUp') ? 1 : 0) - (down.has('ArrowDown') ? 1 : 0);
+    const bend = (down.has('KeyE') || down.has('KeyD') ? 1 : 0) - (down.has('KeyQ') || down.has('KeyA') ? 1 : 0);
+    if (turn || pow) state.usedKeys = true;
+    state.keyAngle += turn * tune.keyTurn * dt; state.keyPower = clamp(state.keyPower + pow * 0.7 * dt, 0, 1); state.curve = clamp(state.curve + bend * 1.2 * dt, -1, 1);
+    if (pressed('KeyF')) state.curve = 0;
+    if (pressed('Space') || pressed('Enter')) { if (!state.usedKeys) { state.usedKeys = true; state.keyAngle = Math.atan2(h.goal.x - b.x, b.z + h.len / 2); } else doKick(state.keyAngle, state.keyPower); }
+  }
+  if (pressed('KeyR')) startHole(state.hole);
+}
+function openResult() { scene = 'results'; state.modeT = 0; state.lastResult = 'goal'; if (state.newUnlock) sfx('unlock', { delay: 0.9 }); for (let k = 0; k < state.stars; k++) sfx('star', { delay: 0.25 + k * 0.28, rate: 1 + k * 0.12 }); if (state.hole === HOLES.length - 1) sfx('cup', { delay: 1.2 }); }
+function openFail() { scene = 'fail'; state.modeT = 0; state.lastResult = 'fail'; }
+function nextHole() {
+  const n = state.hole + 1;
+  if ((state.hole + 1) % tune.adEveryHoles === 0) enzPost('adBreak', { name: 'between-holes' });
+  if (n >= HOLES.length) toMenu(); else startHole(n);
+}
+function retryHole() { if (state.lastResult === 'fail') enzPost('adBreak', { name: 'retry' }); startHole(state.hole); }
+
+// ---- Camera and world sync --------------------------------------------------------------------
+const camPos = new T.Vector3(0, 20, 28), camLook = new T.Vector3(), wantPos = new T.Vector3(), wantLook = new T.Vector3();
+let camT = 0;
+function syncWorld() {
+  const h = HOLES[state.hole], b = state.ball, gz = -h.len / 2, t = state.t;
+  const now = clock.now(), dt = clamp(now - camT, 0, 0.1); camT = now;
+  ballRoot.position.set(b.x, R, b.z);
+  const dx = b.x - (ballRoot.userData.px ?? b.x), dz = b.z - (ballRoot.userData.pz ?? b.z), moved = Math.hypot(dx, dz);
+  if (moved > 0.0001 && moved < 3) ballMesh.rotateOnWorldAxis(new T.Vector3(dz / moved, 0, -dx / moved), moved / R);
+  ballRoot.userData.px = b.x; ballRoot.userData.pz = b.z;
+  ringMesh.visible = scene === 'play' && state.mode === 'aim'; ringMesh.position.set(b.x, 0.04, b.z); ringMesh.scale.setScalar(1 + 0.09 * Math.sin(t * 5));
+  const ob = SIM.obstacles(h, t);
+  const movers = ob.boxes.filter(o => o.kind === 'mover'), keepers = ob.boxes.filter(o => o.kind === 'keeper');
+  movers.forEach((o, i) => { view.movers[i].position.x = o.x; });
+  keepers.forEach((o, i) => { const m = view.keepers[i]; m.position.x = o.x; const body = m.userData.body; body.rotation.z = clamp(-o.vx * 0.07, -0.22, 0.22); body.position.y = Math.abs(Math.sin(t * 7)) * 0.07; });
+  (h.mills || []).forEach(([, , , speed, phase], i) => { const m = view.mills[i]; m.userData.sails.rotation.y = -(t * speed + phase); m.userData.top.rotation.z = t * speed * 1.6; });
+  view.goal.userData.net.position.z = -Math.sin(state.netPulse * 14) * state.netPulse * 0.18;
+  for (const s of view.stands) s.userData.wave(t, state.excite);
+  // aim dots
+  const a = scene === 'play' && state.mode === 'aim' ? (aimFromDrag() || (state.usedKeys ? { angle: state.keyAngle, power: state.keyPower } : null)) : null;
+  let shown = 0;
+  if (a) {
+    const ghost = { x: b.x, z: b.z, vx: 0, vz: 0, spin: 0, rest: 0 };
+    SIM.kick(ghost, a.angle, a.power, state.curve, tune);
+    const still = { ...h, keepers: [], mills: [], movers: [] }, steps = Math.round(tune.previewTime * 60);
+    let gt = t;
+    for (let i = 1; i <= steps && shown < dots.length; i++) {
+      const done = SIM.stepBall(still, ghost, gt, STEP, tune) === 'goal'; gt += STEP;
+      if (i % 2 === 0) { const d = dots[shown], k = i / steps; d.visible = true; d.position.set(ghost.x, 0.22, ghost.z); d.scale.setScalar(1.1 - 0.5 * k); d.material.opacity = 0.95 - 0.6 * k; d.material.color.setHSL(0.14 - 0.14 * a.power, 1, 0.78 - 0.2 * a.power); shown++; }
+      if (done || ghost.rest > 0.1) break;
+    }
+  }
+  for (let i = shown; i < dots.length; i++) dots[i].visible = false;
+  // camera: behind and above the ball, looking up the pitch; a flyover opens each hole
+  let snap = false;
+  if (scene === 'title') {
+    const s = Math.sin(t * 0.16);
+    wantPos.set(s * 9, 12.5, h.len * 0.5 + 9); wantLook.set(-5.5, 0.5, -3); snap = true;
+  } else {
+    // Frame the ball and the goal together: the ball sits above the bend bar (screen y 590) and the
+    // goal just under the top HUD (y 128), seen from a fixed downward tilt.
+    const tilt = 0.86, half = Math.tan(camera.fov * Math.PI / 360);
+    const cot = y => 1 / Math.tan(tilt - Math.atan((1 - 2 * y / H) * half));
+    const near = Math.max(b.z, gz + 9), span = Math.max(15, near - (gz - 0.6));
+    const height = span / (cot(128) - cot(590)), cz = near + height * cot(590);
+    const fx = clamp(b.x * 0.3, -2.5, 2.5);
+    wantPos.set(fx, height, cz); wantLook.set(fx * 0.8, 0, cz - height / Math.tan(tilt));
+    if (state.mode === 'intro') {
+      const k = ease(clamp((state.introT - 0.5) / 1.8, 0, 1));
+      wantPos.set(lerp(h.goal.x + 7, wantPos.x, k), lerp(6.5, wantPos.y, k), lerp(gz + 13, wantPos.z, k));
+      wantLook.set(lerp(h.goal.x, wantLook.x, k), lerp(1.2, wantLook.y, k), lerp(gz, wantLook.z, k)); snap = true;
+    }
+    if (state.mode === 'goal' || scene === 'results') {
+      const k = ease(clamp(state.mode === 'goal' ? state.modeT / 1.1 : 1, 0, 1));
+      wantPos.lerp(new T.Vector3(h.goal.x + 6.5, 5.2, gz + 10.5), k); wantLook.lerp(new T.Vector3(h.goal.x, 1.1, gz - 0.4), k);
+    }
+  }
+  const k = snap || params.get('manual') === '1' ? 1 : 1 - Math.exp(-dt * 4.5);
+  camPos.lerp(wantPos, k); camLook.lerp(wantLook, k);
+  const sh = state.shake;
+  camera.position.set(camPos.x + (vr() - 0.5) * sh, camPos.y + (vr() - 0.5) * sh, camPos.z + (vr() - 0.5) * sh); camera.lookAt(camLook);
+  sun.target.position.set(0, 0, 0);
+}
+function render3d() { syncWorld(); renderer.render(world, camera); ctx.clearRect(0, 0, W, H); }
+const projV = new T.Vector3();
+function toScreen(x, y, z) { projV.set(x, y, z).project(camera); return { x: (projV.x + 1) / 2 * W, y: (1 - projV.y) / 2 * H }; }
+
+// ---- HUD drawing kit -----------------------------------------------------------------------------
+const INK = '#121a2c';
+const GOLD = ['#fff5b0', '#ffd23a', '#e8a400', '#8a5c00'];
+const SKINBG = { dark: ['#2c3a5c', '#141c30'], pitch: ['#2f9a52', '#146034'], locked: ['#3a4155', '#232838'] };
+const BTN = { gold: ['#ffe680', '#ffc21a', '#c88a00'], green: ['#8ff09a', '#33b354', '#1d7432'], red: ['#ff8a6a', '#d8402a', '#8e2014'], blue: ['#8fd0ff', '#3388d8', '#1d4f8e'], grey: ['#9aa2b4', '#6a7284', '#484f60'] };
+function text(s, x, y, size, c, align = 'center', outline = 0) {
+  ctx.font = `600 ${size}px ${FONT}`; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  if (outline) { ctx.lineJoin = 'round'; ctx.lineWidth = outline; ctx.strokeStyle = 'rgba(10,16,30,0.85)'; ctx.strokeText(s, x, y); }
+  ctx.fillStyle = c; ctx.fillText(s, x, y);
+}
+function rr(x, y, w, h, r) { r = Math.max(0, Math.min(r, w / 2, h / 2)); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function vgrad(y0, y1, stops) { const g = ctx.createLinearGradient(0, y0, 0, y1); stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); return g; }
+function plate(x, y, w, h, { r = 16, skin = 'dark', rim = GOLD } = {}) {
+  rr(x, y + 5, w, h, r); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fill();
+  rr(x, y, w, h, r); ctx.fillStyle = vgrad(y, y + h, rim); ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.stroke();
+  rr(x + 4, y + 4, w - 8, h - 8, Math.max(2, r - 4)); ctx.fillStyle = vgrad(y + 4, y + h - 4, SKINBG[skin]); ctx.fill();
+}
+function bigText(s, x, y, size, fill = '#fff6dc', align = 'center') {
+  ctx.font = `600 ${size}px ${FONT}`; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.fontKerning = 'none'; ctx.letterSpacing = Math.round(size * 0.05) + 'px'; // Fredoka's kerning closes narrow letters under a thick outline
+  ctx.lineWidth = Math.max(3, size * 0.17); ctx.strokeStyle = INK; ctx.strokeText(s, x, y + Math.max(2, size * 0.08)); ctx.strokeText(s, x, y);
+  ctx.fillStyle = fill === 'gold' ? vgrad(y - size * 0.45, y + size * 0.45, ['#fffbe0', '#ffd84a', '#f0a000']) : fill; ctx.fillText(s, x, y);
+  ctx.letterSpacing = '0px'; ctx.fontKerning = 'auto';
+}
+function btn3d(x, y, w, h, label, kind = 'gold', size = 30, fn = null) {
+  const r = Math.min(18, h / 3);
+  rr(x, y + 6, w, h, r); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill(); rr(x, y, w, h, r); ctx.fillStyle = INK; ctx.fill();
+  rr(x + 3, y + 3, w - 6, h - 6, r - 2); ctx.fillStyle = vgrad(y + 3, y + h - 3, BTN[kind]); ctx.fill();
+  rr(x + 9, y + 8, w - 18, (h - 16) * 0.42, r - 6); ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fill();
+  if (label) bigText(label, x + w / 2, y + h / 2 + 2, size, '#fffaf0'); if (fn) button(x, y, w, h, () => { sfx('click'); fn(); });
+}
+function star(x, y, r, lit) {
+  ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, k = i % 2 ? r * 0.46 : r; i ? ctx.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k) : ctx.moveTo(x + Math.cos(a) * k, y + Math.sin(a) * k); }
+  ctx.closePath(); ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(2, r * 0.16); ctx.strokeStyle = INK; ctx.stroke();
+  ctx.fillStyle = lit ? vgrad(y - r, y + r, ['#fff6b0', '#ffc928', '#e08c00']) : '#4a5268'; ctx.fill();
+}
+function ballIcon(x, y, r, skin = 'classic', dim = false) {
+  const s = MOD.SKINS[skin];
+  ctx.globalAlpha = dim ? 0.28 : 1;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = s.base; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke();
+  const pent = (px, py, pr) => { ctx.beginPath(); for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * Math.PI * 0.4; i ? ctx.lineTo(px + Math.cos(a) * pr, py + Math.sin(a) * pr) : ctx.moveTo(px + Math.cos(a) * pr, py + Math.sin(a) * pr); } ctx.closePath(); ctx.fillStyle = s.patch; ctx.fill(); };
+  pent(x, y, r * 0.38);
+  ctx.save(); ctx.beginPath(); ctx.arc(x, y, r - 1, 0, 7); ctx.clip(); for (let i = 0; i < 5; i++) { const a = Math.PI / 2 + i * Math.PI * 0.4; pent(x + Math.cos(a) * r * 0.98, y + Math.sin(a) * r * 0.98, r * 0.3); ctx.beginPath(); ctx.moveTo(x + Math.cos(a + Math.PI) * 0, y); } ctx.restore();
+  ctx.globalAlpha = 1;
+}
+function lockIcon(x, y, s) {
+  ctx.strokeStyle = '#c3cbdd'; ctx.fillStyle = '#c3cbdd'; ctx.lineWidth = s * 0.16;
+  ctx.beginPath(); ctx.arc(x, y - s * 0.12, s * 0.26, Math.PI, 0); ctx.stroke(); rr(x - s * 0.38, y - s * 0.12, s * 0.76, s * 0.56, s * 0.1); ctx.fill();
+}
+
+// ---- Screens -----------------------------------------------------------------------------------
+function drawTitle() {
+  buttons = [];
+  const g = ctx.createLinearGradient(0, 0, 760, 0); g.addColorStop(0, 'rgba(8,14,30,0.82)'); g.addColorStop(0.75, 'rgba(8,14,30,0.55)'); g.addColorStop(1, 'rgba(8,14,30,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 760, H);
+  bigText('GOAL GOLF', 360, 74, 90, 'gold');
+  text('Mini golf with a football. Bend it in.', 360, 138, 25, '#fff6dc', 'center', 5);
+  // the hole grid
+  HOLES.forEach((h, i) => {
+    const cx = 72 + (i % 4) * 150, cy = 182 + Math.floor(i / 4) * 112, open = i < save.unlocked, current = i === Math.min(save.unlocked, HOLES.length) - 1;
+    plate(cx, cy, 130, 94, { skin: open ? (current ? 'pitch' : 'dark') : 'locked', rim: open ? GOLD : ['#8a93a8', '#525a6e'] });
+    if (open) { bigText(String(i + 1), cx + 65, cy + 34, 40, '#fffaf0'); for (let s = 0; s < 3; s++) star(cx + 35 + s * 30, cy + 71, 12, (save.stars[i] || 0) > s); button(cx, cy, 130, 94, () => { sfx('click'); startHole(i); }); }
+    else { lockIcon(cx + 65, cy + 36, 38); text(String(i + 1), cx + 65, cy + 72, 20, '#c3cbdd'); }
+  });
+  const nextIdx = Math.min(save.unlocked, HOLES.length) - 1;
+  btn3d(72, 526, 360, 78, save.goals ? `PLAY HOLE ${nextIdx + 1}` : 'KICK OFF!', 'green', 38, () => startHole(nextIdx));
+  btn3d(458, 526, 190, 78, muted ? 'SOUND OFF' : 'SOUND ON', muted ? 'grey' : 'blue', 23, toggleSound);
+  // balls
+  plate(72, 622, 576, 80, { r: 18 });
+  star(104, 662, 16, true); bigText(`${totalStars()}/36`, 128, 663, 24, '#fffaf0', 'left');
+  SKIN_LIST.forEach((s, i) => {
+    const x = 270 + i * 100, have = totalStars() >= s.need;
+    if (save.skin === s.id) { ctx.beginPath(); ctx.arc(x, 652, 28, 0, 7); ctx.fillStyle = 'rgba(255,214,58,0.28)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#ffd23a'; ctx.stroke(); }
+    ballIcon(x, 652, 20, s.id, !have);
+    if (have) { text(s.name, x, 688, 15, '#fff6dc'); button(x - 40, 628, 80, 70, () => { save.skin = s.id; persist(); dressBall(); sfx('click'); }); }
+    else { lockIcon(x, 652, 24); star(x - 12, 688, 8, true); text(String(s.need), x + 6, 689, 15, '#fff6dc'); }
+  });
+}
+function drawRunHud() {
+  buttons = [];
+  const h = HOLES[state.hole];
+  plate(18, 16, 330, 82);
+  bigText(`HOLE ${state.hole + 1}`, 38, 43, 30, 'gold', 'left'); text(`of ${HOLES.length}`, 190, 45, 18, '#b9c6e4', 'left');
+  text(h.name, 38, 76, 20, '#fff6dc', 'left'); text(`PAR ${h.par}`, 326, 76, 20, '#ffd23a', 'right');
+  // kicks left
+  const n = state.maxKicks, left = n - state.kicks, pw = Math.max(230, n * 40 + 40);
+  plate(W / 2 - pw / 2, 16, pw, 82);
+  text(left === 1 ? 'LAST KICK' : `${left} KICKS LEFT`, W / 2, 38, 17, left <= 1 ? '#ff9a7a' : '#fff6dc');
+  for (let i = 0; i < n; i++) ballIcon(W / 2 - (n - 1) * 20 + i * 40, 70, 14, save.skin, i >= left);
+  // pause
+  btn3d(W - 98, 18, 78, 74, '', 'blue', 20, () => { scene = 'pause'; drag = null; });
+  ctx.fillStyle = '#fffaf0'; ctx.fillRect(W - 71, 40, 9, 30); ctx.fillRect(W - 54, 40, 9, 30);
+  if (state.mode === 'intro') {
+    const a = clamp(Math.min(state.introT * 3, (2.6 - state.introT) * 3), 0, 1); ctx.globalAlpha = a;
+    bigText(h.name.toUpperCase(), W / 2, 574, 60, 'gold'); text(`Hole ${state.hole + 1}  ·  Par ${h.par}  ·  tap to skip`, W / 2, 624, 24, '#fff6dc', 'center', 6); ctx.globalAlpha = 1;
+    return;
+  }
+  // the bend bar
+  const cx = BEND.x + BEND.w / 2, cy = BEND.y + BEND.h / 2;
+  plate(BEND.x - 12, BEND.y - 28, BEND.w + 24, BEND.h + 44, { r: 22 });
+  text(state.curve === 0 ? 'BEND: STRAIGHT' : `BEND ${state.curve < 0 ? 'LEFT' : 'RIGHT'} ${Math.round(Math.abs(state.curve) * 100)}%`, cx, BEND.y - 10, 17, '#fff6dc');
+  rr(BEND.x + 8, cy - 6, BEND.w - 16, 22, 11); ctx.fillStyle = '#0c1222'; ctx.fill();
+  const kx = cx + state.curve * (BEND.w / 2 - 22);
+  rr(Math.min(cx, kx), cy - 2, Math.abs(kx - cx), 14, 6); ctx.fillStyle = '#4fd2e6'; ctx.fill();
+  ctx.fillStyle = '#b9c6e4'; ctx.fillRect(cx - 2, cy - 9, 4, 28);
+  ctx.beginPath(); ctx.arc(kx, cy + 5, 20, 0, 7); ctx.fillStyle = vgrad(cy - 15, cy + 25, GOLD); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+  for (const [dir, ax] of [[-1, BEND.x + 24], [1, BEND.x + BEND.w - 24]]) { ctx.beginPath(); ctx.moveTo(ax + dir * 9, BEND.y - 10); ctx.lineTo(ax - dir * 5, BEND.y - 19); ctx.lineTo(ax - dir * 5, BEND.y - 1); ctx.closePath(); ctx.fillStyle = '#ffd23a'; ctx.fill(); }
+  // drag guide and power
+  const a = aimFromDrag();
+  if (drag) {
+    ctx.beginPath(); ctx.arc(drag.sx, drag.sy, 16, 0, 7); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(drag.sx, drag.sy); ctx.lineTo(drag.x, drag.y); ctx.lineCap = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(drag.x, drag.y, 24, 0, 7); ctx.fillStyle = a ? 'rgba(255,210,58,0.92)' : 'rgba(255,255,255,0.4)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+  }
+  const show = a || (state.usedKeys && state.mode === 'aim' ? { power: state.keyPower } : null);
+  if (show) {
+    const s = toScreen(state.ball.x, R, state.ball.z), px = clamp(s.x + 58, 20, W - 60), py = clamp(s.y - 90, 110, 420);
+    rr(px - 4, py - 4, 34, 138, 12); ctx.fillStyle = INK; ctx.fill();
+    const fh = 130 * show.power; ctx.save(); rr(px, py, 26, 130, 8); ctx.clip(); ctx.fillStyle = '#0c1222'; ctx.fillRect(px, py, 26, 130); ctx.fillStyle = vgrad(py, py + 130, ['#ff5a3a', '#ffc21a', '#7ad35a']); ctx.fillRect(px, py + 130 - fh, 26, fh); ctx.restore();
+    bigText(`${Math.round(show.power * 100)}`, px + 13, py + 154, 22, '#fffaf0');
+  }
+  if (state.mode === 'aim' && state.tipT > 0 && !drag) {
+    ctx.font = `600 23px ${FONT}`; const tw = ctx.measureText(h.tip).width + 56;
+    ctx.globalAlpha = clamp(state.tipT * 1.5, 0, 1); plate(W / 2 - tw / 2, 114, tw, 52, { r: 26 }); text(h.tip, W / 2, 141, 23, '#fff6dc'); ctx.globalAlpha = 1;
+  }
+  if (state.mode === 'aim' && !drag && !TOUCH) text('Drag back and release to kick   ·   keys: arrows aim, Q/E bend, Space kick', W - 20, H - 12, 14, 'rgba(255,255,255,0.85)', 'right', 4);
+  if (state.popup) {
+    const p = state.popup, k = clamp((p.max - p.t) * 7, 0, 1), s = 0.6 + 0.4 * ease(k);
+    ctx.globalAlpha = clamp(p.t * 4, 0, 1);
+    const big = p.title === 'GOAL!', py = big ? 170 : 250;
+    ctx.save(); ctx.translate(W / 2, py); ctx.scale(s, s); bigText(p.title, 0, 0, big ? 130 : 62, p.color); ctx.restore();
+    if (p.sub) bigText(p.sub, W / 2, py + (big ? 92 : 55), 28, '#fff6dc');
+    ctx.globalAlpha = 1;
+  }
+}
+function dim(a) { ctx.fillStyle = `rgba(8,12,28,${a})`; ctx.fillRect(0, 0, W, H); }
+function drawPause() {
+  drawRunHud(); buttons = []; dim(0.62);
+  plate(W / 2 - 210, 130, 420, 470, { r: 26 });
+  bigText('PAUSED', W / 2, 190, 58, 'gold');
+  btn3d(W / 2 - 150, 250, 300, 68, 'RESUME', 'green', 32, () => { scene = 'play'; });
+  btn3d(W / 2 - 150, 336, 300, 68, 'RESTART HOLE', 'gold', 27, () => startHole(state.hole));
+  btn3d(W / 2 - 150, 422, 300, 68, muted ? 'SOUND OFF' : 'SOUND ON', muted ? 'grey' : 'blue', 27, toggleSound);
+  btn3d(W / 2 - 150, 508, 300, 68, 'ALL HOLES', 'red', 27, toMenu);
+}
+function drawResults() {
+  buttons = []; dim(0.35);
+  const last = state.hole === HOLES.length - 1;
+  plate(60, 90, 500, 540, { r: 28 });
+  bigText(last ? 'CUP WINNER!' : 'GOAL!', 310, 158, last ? 56 : 78, 'gold');
+  text(`Hole ${state.hole + 1}: ${HOLES[state.hole].name}`, 310, 214, 24, '#fff6dc');
+  for (let s = 0; s < 3; s++) { const shown = state.modeT > 0.25 + s * 0.28, pop = shown ? 1 + Math.max(0, 0.45 - (state.modeT - 0.25 - s * 0.28)) : 1; star(190 + s * 120, 300 - (s === 1 ? 18 : 0), (s === 1 ? 62 : 50) * pop, shown && state.stars > s); }
+  bigText(`${state.kicks} ${state.kicks === 1 ? 'KICK' : 'KICKS'}  ·  PAR ${HOLES[state.hole].par}`, 310, 400, 30, '#fffaf0');
+  const note = state.newUnlock ? `New ball unlocked: ${state.newUnlock}!` : last ? `All ${HOLES.length} holes done  ·  ${totalStars()} of 36 stars` : state.stars === 3 ? 'Perfect finish!' : `Under ${HOLES[state.hole].par} kicks earns 3 stars`;
+  text(note, 310, 446, 21, state.newUnlock ? '#9ff58a' : '#b9c6e4');
+  btn3d(100, 480, 420, 66, last ? 'ALL HOLES' : 'NEXT HOLE', 'green', 34, nextHole);
+  btn3d(100, 558, 200, 52, 'REPLAY', 'gold', 24, retryHole);
+  btn3d(320, 558, 200, 52, 'HOLES', 'blue', 24, toMenu);
+}
+function drawFail() {
+  buttons = []; dim(0.55);
+  const offer = enz.reward && !state.usedReward;
+  plate(W / 2 - 260, 120, 520, offer ? 480 : 390, { r: 28 });
+  bigText('NO GOAL', W / 2, 192, 66, '#ff9a7a');
+  text(`Hole ${state.hole + 1}: ${HOLES[state.hole].name}`, W / 2, 252, 24, '#fff6dc');
+  text(HOLES[state.hole].tip, W / 2, 292, 18, '#b9c6e4');
+  let y = 330;
+  if (offer) { btn3d(W / 2 - 190, y, 380, 70, `WATCH AD: +${tune.rewardShots} KICKS`, 'blue', 28, () => enzPost('rewardShow')); y += 90; }
+  btn3d(W / 2 - 190, y, 380, 70, 'TRY AGAIN', 'green', 34, retryHole);
+  btn3d(W / 2 - 190, y + 90, 380, 56, 'ALL HOLES', 'gold', 24, toMenu);
+}
+
+// ---- Enz Arcade website (the game runs in its iframe): ad breaks, a reward ad, quiet during ads ----
+const HOST = window.parent !== window;
+const enz = { reward: false, adPaused: false, wasMuted: false, unpause: false };
+function enzPost(type, extra) { if (HOST) window.parent.postMessage({ source: 'enz', type, ...extra }, '*'); }
+addEventListener('message', e => {
+  if (!HOST || e.source !== window.parent || !e.data || e.data.source !== 'enz') return;
+  const t = e.data.type;
+  if (t === 'pause' && !enz.adPaused) { enz.adPaused = true; enz.wasMuted = muted; setMuted(true); if (scene === 'play') { scene = 'pause'; enz.unpause = true; } }
+  else if (t === 'resume' && enz.adPaused) { enz.adPaused = false; setMuted(enz.wasMuted); if (enz.unpause && scene === 'pause') scene = 'play'; enz.unpause = false; }
+  else if (t === 'rewardReady') enz.reward = !!e.data.ready;
+  else if (t === 'rewardDone') {
+    enz.reward = false;
+    if (e.data.ok && scene === 'fail' && !state.usedReward) { state.usedReward = true; state.maxKicks += tune.rewardShots; state.mode = 'aim'; state.modeT = 0; state.ball.rest = 1; scene = 'play'; popup(`+${tune.rewardShots} KICKS`, '', '#9ff58a'); sfx('unlock'); }
+  }
+});
+
+// ---- Scenes and loop ----------------------------------------------------------------------------
+const scenes = {
+  title: {
+    update(dt) { state.t += dt; updateBits(dt); takeTaps(); if (scene === 'title' && (pressed('Enter') || pressed('Space'))) startHole(Math.min(save.unlocked, HOLES.length) - 1); },
+    draw() { render3d(); drawTitle(); },
+  },
+  play: { update: updatePlay, draw() { render3d(); drawRunHud(); } },
+  pause: { update() { takeTaps(); if (scene === 'pause' && (pressed('KeyP') || pressed('Escape'))) scene = 'play'; }, draw() { render3d(); drawPause(); } },
+  results: {
+    update(dt) { state.t += dt; state.modeT += dt; updateBits(dt); state.excite = Math.max(0.25, state.excite - dt * 0.2); takeTaps(); if (scene === 'results' && (pressed('Enter') || pressed('Space'))) nextHole(); if (scene === 'results' && pressed('KeyR')) retryHole(); },
+    draw() { render3d(); drawResults(); },
+  },
+  fail: {
+    update(dt) { state.t += dt; updateBits(dt); takeTaps(); if (scene === 'fail' && (pressed('Enter') || pressed('KeyR'))) retryHole(); },
+    draw() { render3d(); drawFail(); },
+  },
+};
+let musicScene = null;
+function step() {
+  if (scene !== musicScene) { musicScene = scene; updateMusic(); if (scene === 'fail') enzPost('rewardCheck'); }
+  if (pressed('KeyM')) toggleSound();
+  scenes[scene].update(STEP);
+  hit.clear();
+}
+let last, acc = 0;
+function drawFrame() { scenes[scene].draw(); canvas.style.cursor = scene === 'play' ? (drag ? 'grabbing' : 'grab') : 'default'; }
+function tick() {
+  const now = clock.now(); acc += Math.min(0.1, now - last); last = now;
+  let n = 0; while (acc >= STEP && n++ < 6) { step(); acc -= STEP; }
+  drawFrame();
+}
+function frame() { tick(); requestAnimationFrame(frame); }
+function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
+
+window.game = {
+  get scene() { return scene; }, get state() { return state; }, get events() { return events; }, get save() { return save; },
+  press(code) { hit.add(code); }, hold(code, on) { on ? down.add(code) : down.delete(code); },
+  step(n = 1, draw = true) { for (let i = 0; i < n; i++) step(); if (draw) drawFrame(); },
+};
+
+function boot() {
+  toMenu();
+  if (params.get('hole')) startHole(clamp(Number(params.get('hole')) - 1, 0, HOLES.length - 1));
+  last = clock.now();
+  if (params.get('manual') === '1') drawFrame();
+  else { requestAnimationFrame(frame); setInterval(timer, 50); }
+}
+// the boards are printed with the game's font, so wait for it before building the first hole
+(document.fonts ? document.fonts.load('600 52px Fredoka').catch(() => {}) : Promise.resolve()).then(boot);
+</script>
+</body>
+</html>

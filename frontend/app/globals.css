@@ -106,17 +106,6 @@ h3 { font-size: 1.5rem; }
 .band { background: var(--bg-2); border-block: 1px solid var(--line); }
 
 /* Showcase */
-.showcase { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 32px; align-items: start; }
-.show-main { position: relative; aspect-ratio: 16 / 9; border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); box-shadow: 0 30px 70px rgba(0, 0, 0, 0.5); }
-.show-main img { width: 100%; height: 100%; object-fit: cover; }
-.show-thumbs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; margin-top: 12px; }
-.show-thumbs button { border-radius: 8px; overflow: hidden; border: 2px solid transparent; opacity: 0.55; transition: opacity 0.15s, border-color 0.15s; }
-.show-thumbs button:hover { opacity: 0.9; }
-.show-thumbs button[aria-pressed='true'] { opacity: 1; border-color: var(--accent); }
-.show-thumbs img { aspect-ratio: 16 / 9; object-fit: cover; width: 100%; }
-.show-side { display: grid; gap: 22px; }
-.show-side .lede { font-size: 1.02rem; }
-@media (max-width: 1000px) { .showcase { grid-template-columns: 1fr; } }
 
 /* Controls as keycaps */
 .keys { display: grid; }
@@ -280,7 +269,6 @@ h3 { font-size: 1.5rem; }
   .hero-media { position: relative; inset: auto; z-index: 0; aspect-ratio: 16 / 9; margin-top: 119px; }
   .hero-body { padding-block: 18px 32px; }
 }
-@media (max-width: 600px) { .show-thumbs { grid-template-columns: repeat(4, 1fr); } }
 
 /* Screenshots of tall (phone-shaped) games */
 .shots.portrait { grid-template-columns: repeat(auto-fill, minmax(min(45%, 180px), 1fr)); }
