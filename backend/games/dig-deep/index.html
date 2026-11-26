@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- PROTOTYPE - NOT FOR PRODUCTION -->
+<!-- Question: is one more block deeper, with the tank nearly dry and a rare ore glinting, a gamble players keep taking? -->
+<!-- Date: 2026-11-26 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Dig Deep</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #120c08; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #stage { position: relative; margin: 0 auto; }
+  #stage canvas { position: absolute; left: 0; top: 0; display: block; }
+  @font-face { font-family: "Fredoka"; src: url("vendor/fonts/Fredoka-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: block; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="world"></canvas><canvas id="game"></canvas></div>
+<script src="vendor/three.js"></script>
+<script src="config.js"></script>
+<script src="sim.js"></script>
+<script src="models.js"></script>
+<script src="game.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

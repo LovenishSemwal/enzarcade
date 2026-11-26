@@ -76,6 +76,7 @@ window.CONFIG = {
 
   // Repairs
   repairMax: { value: 3, min: 1, max: 10, step: 1 },        // repair charges held
+  lastChanceSeconds: { value: 8, min: 3, max: 20, step: 1 },   // how long the emergency-repair offer waits before the run ends
   repairRecharge: { value: 6, min: 1, max: 30, step: 0.5 },  // seconds per charge
   repairAmount: { value: 0.4, min: 0.05, max: 1, step: 0.05 }, // share of max HP one tap restores
   wreckTime: { value: 5, min: 1, max: 20, step: 0.5 },       // seconds to rebuild a wrecked wagon

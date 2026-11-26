@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- PROTOTYPE - NOT FOR PRODUCTION -->
+<!-- Question: is flipping off jumps and landing clean to keep your boost fun enough to want one more run? -->
+<!-- Date: 2026-11-27 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Downhill Bike</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14202e; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  body { font-variant-numeric: tabular-nums; }
+  #stage { position: relative; margin: 0 auto; }
+  #stage canvas { position: absolute; left: 0; top: 0; display: block; }
+  @font-face { font-family: "Fredoka"; src: url("vendor/fonts/Fredoka-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: block; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="world"></canvas><canvas id="game"></canvas></div>
+<script src="vendor/three.js"></script>
+<script src="config.js"></script>
+<script src="physics.js"></script>
+<script src="models.js"></script>
+<script src="rider.js"></script>
+<script src="assets/models.js"></script>
+<script src="core.js"></script>
+<script src="hud.js"></script>
+<script src="world.js"></script>
+<script src="game.js"></script>
+<script src="screens.js"></script>
+</body>
+</html>

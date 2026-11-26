@@ -3,9 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAds } from './AdsProvider';
 import { API_URL, formatCount } from '@/lib/site';
 
-const MIN_GAP_MS = 60000; // never ask for mid-game ads more often than this
-
-export default function GamePlayer({ slug, title, cover, frameUrl, orientation, preroll, midroll, plays }) {
+export default function GamePlayer({ slug, title, cover, frameUrl, orientation, preroll, plays }) {
   const { enabled, requestAd, prepareReward } = useAds();
   const showReward = useRef(null);
   const [phase, setPhase] = useState('idle'); // idle | ad | playing
@@ -14,8 +12,6 @@ export default function GamePlayer({ slug, title, cover, frameUrl, orientation, 
   const [immersive, setImmersive] = useState(false); // phones: the game covers the whole screen
   const stage = useRef(null);
   const frame = useRef(null);
-  const lastBreak = useRef(0);
-  const busy = useRef(false);
 
   const start = useCallback(async () => {
     if (phase !== 'idle') return;
@@ -32,36 +28,15 @@ export default function GamePlayer({ slug, title, cover, frameUrl, orientation, 
     if (enabled && preroll) {
       setPhase('ad');
       await requestAd('start', `${slug}-start`);
-      lastBreak.current = Date.now();
     }
     setPhase('playing');
   }, [phase, enabled, preroll, requestAd, slug, orientation]);
 
-  // The game asks for an ad break at natural pauses (level end, run finished).
+  // Once play has started the only ads are the rewards a game offers (revive, extra coins), and only when
+  // the player taps for one. Games may still post "adBreak" between levels; the site ignores it on purpose.
+  // The game shows its button only after "rewardReady".
   useEffect(() => {
-    if (phase !== 'playing' || !enabled || !midroll) return undefined;
-    const onMessage = async (e) => {
-      const win = frame.current?.contentWindow;
-      if (!win || e.source !== win || e.data?.source !== 'enz' || e.data.type !== 'adBreak') return;
-      if (busy.current || Date.now() - lastBreak.current < MIN_GAP_MS) return;
-      busy.current = true;
-      const tell = (type) => win.postMessage({ source: 'enz', type }, '*');
-      tell('pause');
-      try {
-        await requestAd('next', String(e.data.name || 'break').slice(0, 40), { onBefore: () => tell('pause'), onAfter: () => tell('resume') });
-      } finally {
-        tell('resume');
-        lastBreak.current = Date.now();
-        busy.current = false;
-      }
-    };
-    window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
-  }, [phase, enabled, midroll, requestAd]);
-
-  // Reward ads the game offers (revive, extra coins). The game shows its button only after "rewardReady".
-  useEffect(() => {
-    if (phase !== 'playing' || !enabled || !midroll) return undefined;
+    if (phase !== 'playing' || !enabled) return undefined;
     const onMessage = (e) => {
       const win = frame.current?.contentWindow;
       if (!win || e.source !== win || e.data?.source !== 'enz') return;
@@ -70,6 +45,7 @@ export default function GamePlayer({ slug, title, cover, frameUrl, orientation, 
         if (showReward.current) { send({ type: 'rewardReady', ready: true }); return; }
         prepareReward(`${slug}-reward`, {
           onReady: (fn) => { showReward.current = fn; send({ type: 'rewardReady', ready: true }); },
+          onUnavailable: () => send({ type: 'rewardReady', ready: false }),
           onBefore: () => send({ type: 'pause' }),
           onAfter: () => send({ type: 'resume' }),
           onDone: (ok) => { showReward.current = null; send({ type: 'rewardDone', ok }); },
@@ -81,7 +57,7 @@ export default function GamePlayer({ slug, title, cover, frameUrl, orientation, 
     };
     window.addEventListener('message', onMessage);
     return () => { window.removeEventListener('message', onMessage); showReward.current = null; };
-  }, [phase, enabled, midroll, prepareReward, slug]);
+  }, [phase, enabled, prepareReward, slug]);
 
   useEffect(() => {
     const onChange = () => setFs(document.fullscreenElement === stage.current);

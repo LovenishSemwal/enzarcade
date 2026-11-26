@@ -226,7 +226,7 @@ document.addEventListener('visibilitychange', () => updateMusic());
 // ---- Saved between runs: coins, depot upgrades, best result (this browser only) ----------
 const SAVE_KEY = 'turret-train-save-v1';
 function loadSave() {
-  const base = { coins: 0, upg: { armor: 0, gun: 0, tools: 0 }, best: 0, wins: 0, runs: 0 };
+  const base = { coins: 0, upg: { armor: 0, gun: 0, tools: 0 }, best: 0, wins: 0, runs: 0, route: 0, routes: 1 };
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) return { ...base, ...s, upg: { ...base.upg, ...s.upg } }; } catch (e) { /* private mode */ }
   return base;
 }
@@ -238,19 +238,35 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { per
 // ---- The 3D world -------------------------------------------------------------------------
 const MOD = window.MODELS;
 const world = new THREE.Scene();
-(function sky() {
-  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
-  const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0, '#3a9fbc'); g.addColorStop(0.55, '#8fd3cc'); g.addColorStop(0.8, '#f1d7a6'); g.addColorStop(1, '#f6c98c');
-  x.fillStyle = g; x.fillRect(0, 0, 4, 256);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; world.background = t;
-})();
-world.fog = new THREE.Fog(0xf1cf9b, 120, 320);
-world.add(new THREE.HemisphereLight(0xfff0d2, 0x5872a8, 1.25));
+// Routes: each one opens after a win on the one before. Tougher, more raiders, more coins, a different sky.
+const ROUTES = [
+  { name: 'Desert Day', hp: 1, count: 1, coins: 1, sky: ['#3a9fbc', '#8fd3cc', '#f1d7a6', '#f6c98c'], fog: 0xf1cf9b, hemi: [0xfff0d2, 0x5872a8, 1.25], sun: [0xffcf96, 2.6] },
+  { name: 'Dusk Raid', hp: 1.4, count: 1.25, coins: 1.7, sky: ['#3b2a6b', '#8a4f8f', '#e9876a', '#f3b46e'], fog: 0xd99070, hemi: [0xffd1b0, 0x5a4a8a, 1.05], sun: [0xff9a5a, 2.1] },
+  { name: 'Night Siege', hp: 1.9, count: 1.5, coins: 2.6, sky: ['#070b1f', '#152048', '#2c3a6e', '#4a4f7e'], fog: 0x1f2648, hemi: [0xa8bcff, 0x232845, 0.85], sun: [0xbcd0ff, 1.35] },
+];
+const R = () => ROUTES[Math.min(save.route, ROUTES.length - 1)];
+const hemi = new THREE.HemisphereLight(0xfff0d2, 0x5872a8, 1.25); world.add(hemi);
 const sun = new THREE.DirectionalLight(0xffcf96, 2.6);
+world.fog = new THREE.Fog(0xf1cf9b, 120, 320);
+const skyTex = {};
+function setSky() {
+  const r = R(), key = r.name;
+  if (!skyTex[key]) {
+    const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+    const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 0, 256);
+    r.sky.forEach((col, i) => g.addColorStop([0, 0.55, 0.8, 1][i], col));
+    x.fillStyle = g; x.fillRect(0, 0, 4, 256);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; skyTex[key] = t;
+    if (key === 'Night Siege') { x.fillStyle = '#ffffff'; for (let i = 0; i < 26; i++) x.fillRect(Math.floor(i * 7.3) % 4, (i * 37) % 120, 1, 1); t.needsUpdate = true; }
+  }
+  world.background = skyTex[key]; world.fog.color.setHex(r.fog);
+  hemi.color.setHex(r.hemi[0]); hemi.groundColor.setHex(r.hemi[1]); hemi.intensity = r.hemi[2];
+  sun.color.setHex(r.sun[0]); sun.intensity = r.sun[1];
+}
 sun.castShadow = !CHEAP; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 45, bottom: -45, near: 1, far: 220 });
 sun.shadow.bias = -0.0006; world.add(sun); world.add(sun.target);
+setSky();
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 900), new THREE.MeshLambertMaterial({ color: 0xeacf9c }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; world.add(ground);
 const trackGroup = new THREE.Group(); world.add(trackGroup);
@@ -617,7 +633,7 @@ let enemyId = 0;
 function spawnEnemy(kind, x, z, side, y = 0) {
   const k = KIND[kind];
   const e = {
-    id: ++enemyId, kind, hp: tune[k.hp], max: tune[k.hp], armor: k.armor ? tune[k.armor] : 0,
+    id: ++enemyId, kind, hp: tune[k.hp] * R().hp, max: tune[k.hp] * R().hp, armor: k.armor ? tune[k.armor] : 0,
     x, y: k.air ? 8.5 : y, z, vx: 0, vz: 0, side, air: k.air,
     lane: kind === 'drone' ? 2 + rng() * 4 : 4.6 + rng() * 3.2, slotOff: (rng() - 0.5) * 5,
     sd: 1e9, locked: 0, target: -1, retarget: 3 + rng() * 4, fireT: 1 + rng(), flee: false, stun: 0, hitT: 0, phase: rng() * 6, dead: false, dustT: 0, roll: 0,
@@ -770,7 +786,7 @@ function kill(e) {
   const p = aimPoint(e);
   explode(p.x, e.air ? p.y : 0.4, p.z, k.size, e.kind === 'drone' ? 0x5e5a52 : 0xa4532c);
   sfx(e.kind === 'boss' || e.kind === 'tank' ? 'bigboom' : 'boom');
-  if (k.coins) dropCoins(p.x, p.y + 0.5, p.z, k.coins);
+  if (k.coins) dropCoins(p.x, p.y + 0.5, p.z, Math.round(k.coins * R().coins));
   if (k.xp) dropGem(p.x, p.y + 0.5, p.z, k.xp);
   if (e.kind === 'tank') banner('Tank destroyed!', 'Full steam ahead.', 1.6);
   if (e.kind === 'boss') {
@@ -819,7 +835,7 @@ function damageWagon(w, d) {
   w.hp -= d; w.hitT = 0.12; sfx('hurt');
   if (w.hp > 0) return;
   w.hp = 0;
-  if (w.type === 'engine') { engineLost(); return; }
+  if (w.type === 'engine') { if (enz.reward && !state.revived && !enz.pending) { scene = 'lastchance'; state.chanceT = 0; sfx('alarm'); } else engineLost(); return; }
   w.wreck = true; w.rebuild = 0;
   explode(w.x, 1.5, 0, 1.6, 0x8e2620); sfx('wreck');
   banner(`${WAGON_INFO[w.type].name} wagon wrecked!`, 'Tap it (or Q) to rebuild it.', 2.2);
@@ -843,7 +859,7 @@ function repairWorst() {
     if (i === 0 && r < 0.5) r -= 0.5; // the engine first when it is in trouble
     if (r < br) { br = r; best = i; }
   });
-  if (best >= 0) repairWagon(best); else sfx('buzz');
+  if (best >= 0) repairWagon(best); else { sfx('buzz'); banner('Every wagon is in one piece', 'Repair when a health bar drops.', 1.4); }
 }
 function updateWagons(dt) {
   const max = repairMax();
@@ -868,6 +884,29 @@ function updateWagons(dt) {
     }
   });
 }
+// Reward ad: the whole train is patched up and a blast clears the swarm, once a run.
+function emergencyRepair() {
+  state.revived = true; scene = 'play';
+  for (const w of state.wagons) { w.wreck = false; w.rebuild = 0; w.hp = w.max; w.healT = 0.8; }
+  state.repair = repairMax(); state.shockT = 0;
+  const c = trainCenter();
+  for (const e of state.enemies) if (!e.dead && e.kind !== 'boss' && Math.abs(e.x - c) < 60) hurt(e, 1e6);
+  for (let i = 0; i < 6; i++) explode(c + (i - 2.5) * 6, 1.2, (vr() - 0.5) * 6, 1.4, 0x5e5a52);
+  state.shake = 0.8; sfx('shock'); sfx('repair'); banner('BACK ON TRACK!', 'Emergency repair complete', 2.4);
+}
+function drawLastChance() {
+  dim(0.45);
+  const w = 560, x = W / 2 - w / 2, y = 170, left = Math.max(0, tune.lastChanceSeconds - state.chanceT);
+  modal(x, y, w, 360, 'ENGINE DOWN!', '#ff8a6a');
+  inkText(`Leg ${state.leg + 1} of 5  ·  ${state.wagons.length} wagons`, W / 2, y + 66, 22, '#4a2c14');
+  inkText('Fix the whole train, blast the swarm away, keep riding.', W / 2, y + 100, 18, '#6a4a2a');
+  goldIcon('wrench', W / 2, y + 166, 64);
+  ctx.beginPath(); ctx.arc(W / 2, y + 166, 50, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left / tune.lastChanceSeconds); ctx.lineWidth = 7; ctx.strokeStyle = '#ffd36a'; ctx.stroke();
+  btn3d(x + 50, y + 232, w - 100, 64, 'WATCH AD: EMERGENCY REPAIR', 'green', 22, () => { if (enz.pending) return; enz.pending = 'revive'; enz.reward = false; enzPost('rewardShow'); });
+  adTag(x + w - 70, y + 238);
+  btn3d(x + 170, y + 306, w - 340, 44, 'GIVE UP', 'red', 20, () => { if (!enz.pending) { scene = 'play'; engineLost(); } });
+}
+function adTag(x, y) { rr(x - 22, y - 13, 44, 26, 7); ctx.fillStyle = '#e03131'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke(); text('AD', x, y + 1, 16, '#fff', 'center', 'bold', 0); }
 function engineLost() {
   state.mode = 'dead'; state.endT = 2.2;
   const w = state.wagons[0];
@@ -880,6 +919,8 @@ function endRun(won) {
   const reached = won ? 5 : state.leg;
   save.best = Math.max(save.best, reached);
   if (won) save.wins++;
+  state.newRoute = null;
+  if (won && save.route === save.routes - 1 && save.routes < ROUTES.length) { save.routes++; state.newRoute = ROUTES[save.routes - 1].name; }
   persist();
   state.gained = won ? 'The line is safe!' : 'The engine is wrecked';
 }
@@ -887,7 +928,7 @@ function endRun(won) {
 // ---- Specials ---------------------------------------------------------------------------
 const cdMul = () => 1 + 0.2 * state.mods.cd;
 function useShock() {
-  if (state.mode !== 'run' && state.mode !== 'arrive') return;
+  if (state.mode !== 'run' && state.mode !== 'arrive') { sfx('buzz'); banner('Specials work out on the line', 'Wait for the train to leave the station.', 1.6); return; }
   if (state.shockT > 0) { sfx('buzz'); return; }
   state.shockT = tune.shockCd / cdMul();
   const R = tune.shockRadius * (1 + 0.25 * state.mods.shock), dmg = tune.shockDmg * (1 + 0.25 * state.mods.shock);
@@ -908,7 +949,7 @@ function airTarget() { // the raider nearest the crosshair's spot on the ground,
   return best;
 }
 function useAir() {
-  if (state.mode !== 'run' && state.mode !== 'arrive') return;
+  if (state.mode !== 'run' && state.mode !== 'arrive') { sfx('buzz'); banner('Specials work out on the line', 'Wait for the train to leave the station.', 1.6); return; }
   if (state.airT > 0 || !aimGround) { sfx('buzz'); return; }
   const t = airTarget() || { x: aimGround.x, z: aimGround.z, dead: false };
   state.airT = tune.airCd / cdMul();
@@ -1059,7 +1100,7 @@ function updateRun(dt) {
       state.spawnT -= dt;
       if (state.spawnT <= 0) {
         const ramp = 1 + state.leg * tune.spawnRamp + (state.legT / tune.legTime) * tune.spawnRamp * 0.6;
-        state.spawnT = tune.spawnGap / ramp * (state.leg === 4 ? 1.7 : 1) * (tankAlive ? 1.5 : 1);
+        state.spawnT = tune.spawnGap / ramp / R().count * (state.leg === 4 ? 1.7 : 1) * (tankAlive ? 1.5 : 1);
         spawnWave();
       }
     }
@@ -1461,12 +1502,14 @@ function drawEnginePanel() {
   segBar(160, y + 8, 232, 26, ek, hpKind(ek));
   bigText(`${Math.ceil(eg.hp)} / ${Math.round(eg.max)}`, 276, y + 22, 18, '#fff6d8');
 }
-function ability(x, y, r, ic, key, t, cd, fn, { count = null, deny = false } = {}) {
-  const ready = t <= 0;
+function ability(x, y, r, ic, key, t, cd, fn, { count = null, deny = false, off = false } = {}) {
+  const ready = t <= 0 && !off;
+  if (off) t = 0; // waiting at a station: shown dimmed, with no timer
   if (ready) { ctx.save(); ctx.shadowColor = 'rgba(255,205,70,0.9)'; ctx.shadowBlur = 16 + 6 * Math.sin(state.t * 5); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = '#f2c14a'; ctx.fill(); ctx.restore(); }
   medallion(x, y, r, deny ? ['#a02818', '#4a0c08'] : ready ? SKINS.ready : SKINS.dark);
   goldIcon(ic, x, y, r * 0.95, !ready);
-  if (!ready) {
+  if (off) { ctx.beginPath(); ctx.arc(x, y, r * 0.82, 0, 7); ctx.fillStyle = 'rgba(15,12,10,0.45)'; ctx.fill(); bigText('ON THE', x, y - 8, r * 0.26, '#fff6d8'); bigText('LINE', x, y + 12, r * 0.26, '#fff6d8'); }
+  else if (!ready) {
     ctx.save(); ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r * 0.82, -Math.PI / 2, -Math.PI / 2 - Math.PI * 2 * clamp(t / cd, 0, 1), true); ctx.closePath();
     ctx.fillStyle = 'rgba(15,12,10,0.38)'; ctx.fill(); ctx.restore();
     bigText(`${Math.ceil(t)}s`, x, y + r * 0.42, r * 0.36, '#fff6d8');
@@ -1482,8 +1525,9 @@ function drawAbilities() { // 1 Shockwave, 2 Airstrike, 3 Repair, on a leather t
   const y = H - 72, r = 54, xs = [W - 318, W - 192, W - 66];
   ctx.beginPath(); ctx.moveTo(W - 420, H + 4); ctx.lineTo(W - 396, H - 70); ctx.lineTo(W + 4, H - 70); ctx.lineTo(W + 4, H + 4); ctx.closePath();
   ctx.fillStyle = vgrad(H - 70, H, SKINS.leather); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#b8862a'; ctx.stroke();
-  ability(xs[0], y, r, 'shock', '1', state.shockT, tune.shockCd / cdMul(), useShock);
-  ability(xs[1], y, r, 'plane', '2', state.airT, tune.airCd / cdMul(), useAir);
+  const off = state.mode !== 'run' && state.mode !== 'arrive';
+  ability(xs[0], y, r, 'shock', '1', state.shockT, tune.shockCd / cdMul(), useShock, { off });
+  ability(xs[1], y, r, 'plane', '2', state.airT, tune.airCd / cdMul(), useAir, { off });
   const max = repairMax(), full = state.repair >= max;
   const wait = state.repair >= 1 ? 0 : Math.max(0.01, tune.repairRecharge - state.repairT);
   ability(xs[2], y, r, 'wrench', '3', wait, tune.repairRecharge, repairWorst, { count: Math.floor(state.repair), deny: state.repairDeny > 0 });
@@ -1584,6 +1628,7 @@ function drawDepot() {
   drawCoins(save.coins);
   btn3d(W / 2 - 160, 172, 320, 80, 'DEPART', 'red', 42, () => depart());
   bigText('Enter or Space', W / 2, 272, 15, '#fff3c4');
+  drawRoutePicker();
   titlePlate(W / 2, 418, 'DEPOT UPGRADES', 24);
   PERKS.forEach((p, i) => {
     const lvl = save.upg[p.id], cost = perkCost(lvl), w = 280, h = 188, x = W / 2 - 430 + i * 300, y = 448, can = lvl < 5 && save.coins >= cost;
@@ -1603,6 +1648,20 @@ function drawDepot() {
   bigText(save.runs ? `Best: station ${save.best} of 5   ·   Wins: ${save.wins}   ·   Runs: ${save.runs}` : 'Your coins and depot upgrades are saved in this browser.', W / 2, 664, 15, '#fff3c4');
   bigText(CONTROLS.join('   ·   '), W / 2, 692, 14, '#e8d8b8');
 }
+function drawRoutePicker() {
+  const r = R(), x = W / 2 - 280, y = 296, w = 560, h = 88;
+  plate(x, y, w, h, { r: 16, skin: 'leather' });
+  const arrowBtn = (ax, dir, on) => { btn3d(ax, y + 16, 56, 56, '', on ? 'gold' : 'grey', 20, on ? () => pickRoute(dir) : null); ctx.save(); ctx.translate(ax + 28, y + 44); ctx.scale(dir, 1); ctx.fillStyle = '#fff6d8'; ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-8, -13); ctx.lineTo(-8, 13); ctx.closePath(); ctx.fill(); ctx.restore(); };
+  arrowBtn(x + 14, -1, save.route > 0);
+  arrowBtn(x + w - 70, 1, save.route < save.routes - 1);
+  bigText(r.name.toUpperCase(), W / 2, y + 34, 30, save.route === 0 ? '#fff3c4' : 'gold');
+  const next = ROUTES[save.routes];
+  const line = save.route === 0 ? 'Raiders x1  ·  Coins x1' : `Raiders tougher x${r.hp}  ·  Coins x${r.coins}`;
+  bigText(save.route === save.routes - 1 && next ? `${line}   ·   Win it to open ${next.name}` : line, W / 2, y + 66, 15, '#e8d8b8');
+}
+function pickRoute(dir) { const n = Math.max(0, Math.min(save.routes - 1, save.route + dir)); if (n === save.route) { sfx('buzz'); return; } save.route = n; persist(); setSky(); sfx('click'); }
+// The cheapest depot upgrades the coins in the bank can buy now, for the nudge on the end screen.
+function affordable() { const lv = { ...save.upg }; let coins = save.coins, n = 0; for (;;) { const p = PERKS.filter(q => lv[q.id] < 5).sort((a, b) => perkCost(lv[a.id]) - perkCost(lv[b.id]))[0]; if (!p || coins < perkCost(lv[p.id])) return { n, next: p, short: p ? perkCost(lv[p.id]) - coins : 0 }; coins -= perkCost(lv[p.id]); lv[p.id]++; n++; } }
 function buyPerk(i) {
   const p = PERKS[i]; if (!p) return;
   const lvl = save.upg[p.id], cost = perkCost(lvl);
@@ -1645,9 +1704,12 @@ function endScreen(title, sub, color) {
   btn3d(x + 40, by, 260, 60, 'RIDE AGAIN', 'red', 24, () => { reset(); depart(); });
   btn3d(x + w - 300, by, 260, 60, 'DEPOT', 'blue', 24, () => { reset(); scene = 'title'; });
   inkText('R: ride again  ·  Enter: depot', W / 2, by + 78, 14, '#6a4a2a');
-  if (enz.rewardUsed) bigText('Coins doubled!', W / 2, 600, 26, '#8af05a');
-  else if (enz.reward && state.score > 0) { // only inside the website, once it has an ad ready
-    btn3d(W / 2 - 240, 578, 480, 56, '', 'green', 20, () => { enz.reward = false; enzPost('rewardShow'); });
+  const a = affordable();
+  const nudge = state.newRoute ? `New route open: ${state.newRoute}! Pick it at the depot.` : a.n ? `You can buy ${a.n} depot upgrade${a.n > 1 ? 's' : ''} now: hit DEPOT.` : a.next ? `${a.short} more coins for ${a.next.name}.` : '';
+  if (nudge) bigText(nudge, W / 2, by - 20, 18, state.newRoute || a.n ? '#8af05a' : 'gold');
+  if (state.doubled) bigText('Coins doubled!', W / 2, 600, 26, '#8af05a');
+  else if (enz.reward && state.score > 0 && !state.doubled) { // only inside the website, once it has an ad ready
+    btn3d(W / 2 - 240, 578, 480, 56, '', 'green', 20, () => { if (enz.pending) return; enz.pending = 'double'; enz.reward = false; enzPost('rewardShow'); });
     coinBig(W / 2 - 196, 605, 16);
     bigText(`Watch an ad: double your coins (+${state.score})`, W / 2 + 14, 606, 19, '#fff6d8');
   }
@@ -1699,6 +1761,8 @@ const scenes = {
       takeTaps();
       if (pressed('Enter') || pressed('Space')) depart();
       ['Digit1', 'Digit2', 'Digit3'].forEach((k, i) => { if (pressed(k)) buyPerk(i); });
+      if (pressed('ArrowLeft') || pressed('KeyA')) pickRoute(-1);
+      if (pressed('ArrowRight') || pressed('KeyD')) pickRoute(1);
       state.t += STEP; updateTrain(STEP); updateFx(STEP);
     },
     draw() { render3d(); drawDepot(); },
@@ -1715,6 +1779,13 @@ const scenes = {
       updateRun(dt);
     },
     draw() { render3d(); drawRunHud(); },
+  },
+  lastchance: {
+    update(dt) {
+      takeTaps(); state.chanceT += dt;
+      if (!enz.pending && !enz.adPaused && state.chanceT > tune.lastChanceSeconds) { scene = 'play'; engineLost(); }
+    },
+    draw() { render3d(); drawRunHud(); buttons = []; drawLastChance(); },
   },
   levelup: {
     update() { takeTaps(); ['Digit1', 'Digit2', 'Digit3'].forEach((k, i) => { if (pressed(k)) pickCard(i); }); },
@@ -1752,16 +1823,9 @@ function render3d() { syncWorld(); renderer.render(world, camera); ctx.clearRect
 // ---- Enz Arcade website (the game runs in its iframe): ad breaks, a reward ad, quiet during ads ----
 // Standalone (no parent page) all of this does nothing.
 const HOST = window.parent !== window;
-const enz = { reward: false, rewardUsed: false, adPaused: false, wasMuted: false, unpause: false };
+const enz = { reward: false, pending: null, adPaused: false, wasMuted: false, unpause: false };
 function enzPost(type, extra) { if (HOST) window.parent.postMessage({ source: 'enz', type, ...extra }, '*'); }
-function enzScene() { // natural breaks: a station stop and the end of a run
-  if (scene === 'station') enzPost('adBreak', { name: 'station' });
-  if (scene === 'over' || scene === 'results') {
-    enz.reward = false; enz.rewardUsed = false;
-    enzPost('adBreak', { name: 'run-finished' });
-    enzPost('rewardCheck');
-  }
-}
+function enzScene() { enzPost('rewardCheck'); } // have a reward ready before it is needed
 addEventListener('message', e => {
   if (!HOST || e.source !== window.parent || !e.data || e.data.source !== 'enz') return;
   const t = e.data.type;
@@ -1772,9 +1836,11 @@ addEventListener('message', e => {
     enz.adPaused = false; setMuted(enz.wasMuted);
     if (enz.unpause && scene === 'pause') scene = 'play';
     enz.unpause = false;
-  } else if (t === 'rewardReady') enz.reward = !!e.data.ready && !enz.rewardUsed;
-  else if (t === 'rewardDone' && e.data.ok && !enz.rewardUsed && (scene === 'over' || scene === 'results')) {
-    enz.rewardUsed = true; coinsBonus(state.score); persist(); sfx('coin');
+  } else if (t === 'rewardReady') enz.reward = !!e.data.ready;
+  else if (t === 'rewardDone') {
+    const kind = enz.pending; enz.pending = null; enz.reward = false; setTimeout(() => enzPost('rewardCheck'), 1500);
+    if (kind === 'revive' && scene === 'lastchance') { if (e.data.ok) emergencyRepair(); else { scene = 'play'; engineLost(); } return; }
+    if (kind === 'double' && e.data.ok && !state.doubled && (scene === 'over' || scene === 'results')) { state.doubled = true; coinsBonus(state.score); persist(); sfx('coin'); }
   }
 });
 

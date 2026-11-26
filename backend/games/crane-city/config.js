@@ -43,6 +43,7 @@ window.CONFIG = {
 
   // Runs, residents and the city
   lives: { value: 3, min: 1, max: 9, step: 1 },                // missed floors before the tower tops out
+  lastChanceSeconds: { value: 7, min: 3, max: 20, step: 1 },   // how long the extra-hat offer waits before the tower tops out
   resBase: { value: 8, min: 1, max: 50, step: 1 },             // residents a good floor brings
   resPerfect: { value: 2, min: 1, max: 5, step: 0.1 },         // a perfect floor brings this many times more
   resCombo: { value: 0.5, min: 0, max: 2, step: 0.05 },        // each perfect in a row adds this share again

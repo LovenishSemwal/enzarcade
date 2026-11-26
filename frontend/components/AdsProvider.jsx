@@ -65,18 +65,20 @@ export default function AdsProvider({ settings, children }) {
 
   // Reward ads. onReady only fires when an ad is really available; call the function it gives
   // from the player's "watch ad" action. onDone(true) means they watched to the end.
-  const prepareReward = useCallback((name, { onReady, onBefore, onAfter, onDone }) => {
+  // With no ad to show, Google skips every callback but adBreakDone: that is onUnavailable, not onDone.
+  const prepareReward = useCallback((name, { onReady, onUnavailable, onBefore, onAfter, onDone }) => {
     if (!enabled || typeof window.adBreak !== 'function' || !ready.current) return;
+    let offered = false;
     let viewed = false;
     window.adBreak({
       type: 'reward',
       name,
-      beforeReward: (showAd) => onReady(showAd),
+      beforeReward: (showAd) => { offered = true; onReady(showAd); },
       beforeAd: () => onBefore?.(),
       afterAd: () => onAfter?.(),
       adViewed: () => { viewed = true; },
       adDismissed: () => { viewed = false; },
-      adBreakDone: () => onDone(viewed),
+      adBreakDone: () => (offered ? onDone(viewed) : onUnavailable?.()),
     });
   }, [enabled]);
 

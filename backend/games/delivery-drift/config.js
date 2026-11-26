@@ -16,6 +16,9 @@ window.CONFIG = {
   reloadTime: { value: 6, min: 0, max: 20, step: 1 },           // seconds for getting back to the depot
   timeWarn: { value: 10, min: 3, max: 30, step: 1 },            // the clock turns red and ticks below this
   maxTime: { value: 150, min: 30, max: 600, step: 10 },         // the clock never holds more than this
+  overtimeSeconds: { value: 30, min: 5, max: 120, step: 5 },    // reward ad: seconds added when the clock runs out (once a run)
+  overtimeOfferSeconds: { value: 7, min: 3, max: 20, step: 1 }, // how long that offer waits before the run ends
+  adUpgradeShare: { value: 0.5, min: 0, max: 1, step: 0.05 },   // reward ad finishes an upgrade once you have this share of its price
 
   // The van (metres and seconds)
   maxSpeed: { value: 27, min: 10, max: 50, step: 1 },           // top speed, m/s (27 is about 100 km/h)

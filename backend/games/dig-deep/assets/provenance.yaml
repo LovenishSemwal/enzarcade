@@ -1,0 +1,14 @@
+# PROTOTYPE - NOT FOR PRODUCTION
+# Where every file in assets/ and vendor/ comes from.
+- path: assets/audio/*.mp3
+  source: CC0 recordings, cut and levelled by audio-src/make-audio.sh (per-file table in assets/audio/CREDITS.md)
+  license: CC0-1.0
+- path: assets/audio/CREDITS.md
+  source: written for this game
+  license: CC0-1.0
+- path: vendor/three.js
+  source: three.js, https://github.com/mrdoob/three.js
+  license: MIT
+- path: vendor/fonts/*
+  source: Fredoka, https://github.com/google/fonts/tree/main/ofl/fredoka
+  license: OFL-1.1

@@ -39,7 +39,7 @@ GitHub rejects files over 100 MB, so very large builds or APKs need Git LFS or a
 Edit `backend/data/settings.json`: set `adsenseClient` to your `ca-pub-...` ID and `adsEnabled` to `true`. Keep `adTestMode` `true` until Google approves the Ad Placement API for your account. `bannerSlot` is an optional display ad unit ID. `/ads.txt` is generated from the publisher ID.
 
 - Pre-roll: shown before the game starts (`prerollAds` per game).
-- Between levels: the game posts `{ source: 'enz', type: 'adBreak', name }` to its parent page and handles `pause` and `resume` replies (see `src/enz.js` in Stunt Circuit). `midrollAds` per game. At most one per 60 seconds.
+- During play there are no automatic ads. The only ads are rewards the player chooses (Google H5 Games Ads, `adBreak` type `reward`). The game posts `{ source: 'enz', type: 'rewardCheck' }`, shows its button after `rewardReady`, posts `rewardShow` on the tap, handles `pause` and `resume`, and grants the reward on `rewardDone` with `ok: true`. `adBreak` messages from games are ignored.
 
 ## SEO
 

@@ -475,7 +475,7 @@ function reset() {
     t: 0, mode: 'drive', modeT: 0, time: tune.startTime, clockOn: false, score: 0, coinsRun: 0, deliveries: 0, lost: 0, driftTotal: 0, bestChain: 0, round: 0,
     v: { x: DEPOT.spawn.x, z: DEPOT.spawn.z, h: DEPOT.spawn.h, vx: 0, vz: 0, yaw: 0, steer: 0, boostT: 0, wheel: 0, vf: 0, vl: 0, slipA: 0, handPrev: false, drifting: false, hand: false },
     drift: { t: 0, score: 0, charge: 0, idle: 0, chain: 0, lastEnd: -99, peak: 0 },
-    stack: [], free: [], hops: [], door: [], pops: [], clockPops: [], hint: null, stress: 0, thr: 0, shake: 0, banked: false, doubled: false, record: false,
+    stack: [], free: [], hops: [], door: [], pops: [], clockPops: [], hint: null, stress: 0, thr: 0, shake: 0, banked: false, doubled: false, record: false, overtime: false,
     lastStop: { x: DEPOT.ring.x, z: DEPOT.ring.z }, loadCool: 0, camH: DEPOT.spawn.h, camInit: false, camT: undefined, picker: 0, warnT: 0, tipT: 0, driftedOnce: false, popY: 0,
   };
 }
@@ -704,13 +704,14 @@ function updateHops(dt) {
 function updateRun(dt) {
   state.t += dt; state.modeT += dt;
   let inp = readInput();
-  if (state.mode === 'ending') inp = { thr: 0, st: 0, hand: false };
+  if (state.mode === 'ending' || state.mode === 'overtime') inp = { thr: 0, st: 0, hand: false };
+  if (state.mode === 'overtime' && !enz.pending && !enz.adPaused && state.modeT > tune.overtimeOfferSeconds) beginEnding();
   const v = state.v;
   if (!state.clockOn && state.mode === 'drive' && (inp.thr !== 0 || Math.hypot(v.vx, v.vz) > 2)) state.clockOn = true;
   if (state.clockOn && state.mode === 'drive') {
     state.time -= dt;
     if (state.time < tune.timeWarn && state.time > 0) { state.warnT -= dt; if (state.warnT <= 0) { state.warnT = 1; sfx('warn'); } }
-    if (state.time <= 0) { state.time = 0; beginEnding(); }
+    if (state.time <= 0) { state.time = 0; if (enz.reward && !state.overtime && state.deliveries > 0) { state.mode = 'overtime'; state.modeT = 0; breakDrift(); sfx('finish'); state.hint = null; } else beginEnding(); }
   }
   state.loadCool = Math.max(0, state.loadCool - dt); state.shake = Math.max(0, state.shake - dt * 1.8);
   const dv = updateVan(dt, inp);
@@ -730,13 +731,27 @@ function updateRun(dt) {
   for (const p of state.clockPops) p.t += dt; state.clockPops = state.clockPops.filter(p => p.t < 1.4);
   if (state.mode === 'ending' && state.modeT > 1.8) finishRun();
 }
+function giveOvertime() { state.overtime = true; state.time = tune.overtimeSeconds; state.mode = 'drive'; state.modeT = 0; clockPop(`+${tune.overtimeSeconds}s`, '#9ff58a'); popup('OVERTIME!', 'keep delivering', '#9ff58a'); sfx('go'); }
+function drawOvertime() {
+  dim(0.4);
+  const w = 640, x = W / 2 - w / 2, y = 170, left = Math.max(0, tune.overtimeOfferSeconds - state.modeT);
+  modal(x, y, w, 360, "TIME'S UP!");
+  inkText(`${state.stack.length ? state.stack.length + ' parcels still on the roof.' : 'The depot has more parcels waiting.'}`, W / 2, y + 74, 26);
+  inkText('Keep driving and keep earning.', W / 2, y + 110, 22, '#6a5a48');
+  goldIcon('clock', W / 2 - 150, y + 176, 58); bigText(`+${tune.overtimeSeconds} SECONDS`, W / 2 + 30, y + 176, 46, 'gold');
+  rr(x + 50, y + 214, (w - 100) * left / tune.overtimeOfferSeconds, 8, 4); ctx.fillStyle = '#ffd84a'; ctx.fill();
+  btn3d(x + 50, y + 236, w - 100, 70, 'WATCH AD: OVERTIME', 'green', 28, () => { if (enz.pending) return; enz.pending = 'overtime'; enz.reward = false; enzPost('rewardShow'); });
+  adTag(x + w - 72, y + 244);
+  btn3d(x + 200, y + 318, w - 400, 52, 'FINISH RUN', 'blue', 22, () => { if (!enz.pending) beginEnding(); });
+}
+function adTag(x, y) { rr(x - 24, y - 15, 48, 30, 8); ctx.fillStyle = '#e03131'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke(); text('AD', x, y + 1, 18, '#fff', 'center', 'bold', 0); }
 function beginEnding() { state.mode = 'ending'; state.modeT = 0; breakDrift(); popup("TIME'S UP!", '', '#ff7a5a'); sfx('finish'); state.hint = null; }
 function bankRun() {
   if (state.banked) return; state.banked = true; endDrift();
   state.record = state.score > save.best && state.score > 0; save.best = Math.max(save.best, state.score); save.bestDrift = Math.max(save.bestDrift, state.bestChain);
   save.coins += state.coinsRun; persist();
 }
-function finishRun() { bankRun(); scene = 'results'; state.mode = 'results'; state.modeT = 0; enz.reward = false; if (state.record) sfx('record'); else sfx('fail'); }
+function finishRun() { bankRun(); scene = 'results'; state.mode = 'results'; state.modeT = 0; if (state.record) sfx('record'); else sfx('fail'); }
 
 // ---- Placing the 3D world for the frame ----------------------------------------------------------------
 const camLook = new T.Vector3(), camPos = new T.Vector3(), _w = new T.Vector3();
@@ -973,6 +988,9 @@ function quitToGarage() { bankRun(); sfx('click'); toGarage(); }
 function toGarage() {
   clearWorldBits(); reset(); state.mode = 'garage'; scene = 'title'; state.v.h = DEPOT.spawn.h; buildTraffic(); buildCones(); showStack(); syncWorld(true); updateMusic();
 }
+// A reward ad pays the rest of one upgrade a garage visit, once the player has saved half of it.
+function canAdUpgrade(i) { const lvl = save.up[UPG[i].id]; return enz.reward && !state.adUpgrade && lvl < 5 && save.coins >= upCost(lvl) * tune.adUpgradeShare; }
+function freeUpgrade(i) { const u = UPG[i]; if (!u || save.up[u.id] >= 5) return; state.adUpgrade = true; save.up[u.id]++; persist(); rebuildVan(); clearWorldBits(); showStack(); sfx('buy'); sfx('record', { delay: 0.15 }); }
 function buyUpgrade(i) {
   const u = UPG[i]; if (!u) return; const lvl = save.up[u.id], cost = upCost(lvl);
   if (lvl >= 5 || save.coins < cost) { sfx('buzz'); return; }
@@ -991,6 +1009,7 @@ function drawGarage() {
     for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(x + 112 + k * 24, y + 90, 8, 0, 7); ctx.fillStyle = k < lvl ? vgrad(y + 82, y + 98, GOLD) : 'rgba(60,40,20,0.25)'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = INK; ctx.stroke(); }
     wrap(u.text, x + w / 2, y + 140, w - 36, 17, '#4a2c14', 22);
     if (lvl >= 5) btn3d(x + 40, y + h - 70, w - 80, 52, 'MAXED', 'grey', 24);
+    else if (!can && canAdUpgrade(i)) { btn3d(x + 40, y + h - 70, w - 80, 52, 'AD: GET IT NOW', 'green', 22, () => { if (enz.pending) return; enz.pending = 'upgrade' + i; enz.reward = false; enzPost('rewardShow'); }); adTag(x + w - 44, y + h - 70); }
     else { btn3d(x + 40, y + h - 70, w - 80, 52, '', can ? 'gold' : 'grey', 24, () => buyUpgrade(i)); coinBig(x + w / 2 - 46, y + h - 44, 15); bigText(fmt(cost), x + w / 2 - 22, y + h - 43, 26, '#fffaf0', 'left'); }
     keyTag(x + w - 22, y + 24, `${i + 1}`); button(x, y, w, h - 72, () => buyUpgrade(i));
   });
@@ -1007,7 +1026,7 @@ function drawResults() {
   const by = y + h - 100;
   btn3d(x + 36, by, 270, 76, 'GARAGE', 'blue', 32, () => { sfx('click'); toGarage(); }); btn3d(x + w - 306, by, 270, 76, 'DRIVE AGAIN', 'red', 28, () => startRun());
   if (state.doubled) bigText('Coins doubled!', W / 2, y + h + 34, 30, '#9ff58a');
-  else if (enz.reward && state.coinsRun > 0) { btn3d(W / 2 - 270, y + h + 12, 540, 62, '', 'green', 22, () => { enz.reward = false; enzPost('rewardShow'); }); coinBig(W / 2 - 230, y + h + 43, 18); bigText(`Watch an ad: double your coins (+${fmt(state.coinsRun)})`, W / 2 + 18, y + h + 43, 23, '#fffaf0'); }
+  else if (enz.reward && state.coinsRun > 0 && !state.doubled) { btn3d(W / 2 - 270, y + h + 12, 540, 62, '', 'green', 22, () => { if (enz.pending) return; enz.pending = 'double'; enz.reward = false; enzPost('rewardShow'); }); coinBig(W / 2 - 230, y + h + 43, 18); bigText(`Watch an ad: double your coins (+${fmt(state.coinsRun)})`, W / 2 + 18, y + h + 43, 23, '#fffaf0'); }
 }
 
 // ---- Scenes -------------------------------------------------------------------------------------------------
@@ -1026,7 +1045,7 @@ const scenes = {
       if (pressed('KeyP') || pressed('Escape')) { scene = 'pause'; return; }
       takeTaps(); updateRun(dt);
     },
-    draw() { render3d(); drawRunHud(); },
+    draw() { render3d(); drawRunHud(); if (state.mode === 'overtime') drawOvertime(); },
   },
   pause: { update() { takeTaps(); if (pressed('KeyP') || pressed('Escape')) scene = 'play'; }, draw() { render3d(); drawPause(); } },
   results: {
@@ -1056,16 +1075,21 @@ function drawFigures() {
 
 // ---- Enz Arcade website (the game runs in its iframe): ad breaks, a reward ad, quiet during ads ----
 const HOST = window.parent !== window;
-const enz = { reward: false, adPaused: false, wasMuted: false, unpause: false };
+const enz = { reward: false, pending: null, adPaused: false, wasMuted: false, unpause: false };
 function enzPost(type, extra) { if (HOST) window.parent.postMessage({ source: 'enz', type, ...extra }, '*'); }
-function enzScene() { if (scene === 'results') { enzPost('adBreak', { name: 'run-finished' }); enzPost('rewardCheck'); } }
+function enzScene() { enzPost('rewardCheck'); }
 addEventListener('message', e => {
   if (!HOST || e.source !== window.parent || !e.data || e.data.source !== 'enz') return;
   const t = e.data.type;
   if (t === 'pause' && !enz.adPaused) { enz.adPaused = true; enz.wasMuted = muted; setMuted(true); if (scene === 'play') { scene = 'pause'; enz.unpause = true; } }
   else if (t === 'resume' && enz.adPaused) { enz.adPaused = false; setMuted(enz.wasMuted); if (enz.unpause && scene === 'pause') scene = 'play'; enz.unpause = false; }
-  else if (t === 'rewardReady') enz.reward = !!e.data.ready && !state.doubled;
-  else if (t === 'rewardDone' && e.data.ok && !state.doubled && scene === 'results') { state.doubled = true; save.coins += state.coinsRun; state.coinsRun *= 2; persist(); sfx('coin'); sfx('record', { delay: 0.2 }); }
+  else if (t === 'rewardReady') enz.reward = !!e.data.ready;
+  else if (t === 'rewardDone') {
+    const kind = enz.pending; enz.pending = null; enz.reward = false; setTimeout(() => enzPost('rewardCheck'), 1500);
+    if (kind && kind.startsWith('upgrade') && state.mode === 'garage') { if (e.data.ok) freeUpgrade(Number(kind.slice(7))); return; }
+    if (kind === 'overtime' && state.mode === 'overtime') { if (e.data.ok) giveOvertime(); else beginEnding(); return; }
+    if (!(kind === 'double' && e.data.ok && !state.doubled && scene === 'results')) return; state.doubled = true; save.coins += state.coinsRun; state.coinsRun *= 2; persist(); sfx('coin'); sfx('record', { delay: 0.2 });
+  }
 });
 
 // ---- Loop: fixed step, frame time clamped ---------------------------------------------

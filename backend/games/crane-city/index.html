@@ -391,7 +391,7 @@ function reset() {
     t: 0, score: 0, gained: '', mode: 'city', style, w: STYLE[style].w, lot: save.towers.length,
     floors: [], loose: [], hanging: null, falling: null, phase: 0, swayA: 0, swayE: 0, combo: 0, bestCombo: 0, perfects: 0,
     lives: tune.lives, res: 0, nextT: 0, modeT: 0, drops: 0, popups: [], banked: false, roof: null, record: false,
-    unlocks: [], camShake: 0, hatBreak: [], flashT: 0, doubled: false, toast: null, cam: null, craneY: 0, picker: 0,
+    unlocks: [], camShake: 0, hatBreak: [], flashT: 0, doubled: false, revived: false, toast: null, cam: null, craneY: 0, picker: 0,
   };
   state.picker = Math.max(0, STYLE_LIST.findIndex(s => s.id === style));
 }
@@ -502,9 +502,12 @@ function missFloor(f, dx) {
   state.hatBreak.push({ i: state.lives, t: 0 });
   state.camShake = 0.5;
   events.push({ type: 'miss', dx, lives: state.lives });
-  if (state.lives <= 0) { state.mode = 'topping'; state.modeT = 0; spawnRoof(); }
+  if (state.lives <= 0 && enz.reward && !state.revived && state.floors.length >= 3) { state.mode = 'lastchance'; state.modeT = 0; }
+  else if (state.lives <= 0) topOut();
   else { state.mode = 'next'; state.nextT = tune.nextFloorDelay + 0.2; }
 }
+function topOut() { state.mode = 'topping'; state.modeT = 0; spawnRoof(); }
+function extraHat() { state.revived = true; state.lives = 1; state.hatBreak = state.hatBreak.filter(h => h.i !== 0); state.mode = 'next'; state.nextT = 0.4; popup('EXTRA HARD HAT!', 'keep building', true, '#9ff58a'); sfx('unlock'); }
 function spawnRoof() { // the crane lowers the roof onto the top by itself
   const r = MOD.roof(state.style, state.w, tune.floorD);
   live.group.add(r);
@@ -536,6 +539,7 @@ function updateRun(dt) {
     if (state.modeT > LOBBY_T + 0.45) { state.mode = 'swing'; state.modeT = 0; spawnFloor(); }
   }
   if (state.hanging && state.hanging.lower > 0) state.hanging.lower = Math.max(0, state.hanging.lower - dt / 0.6);
+  if (state.mode === 'lastchance' && !enz.pending && !enz.adPaused && state.modeT > tune.lastChanceSeconds) topOut();
   if (state.mode === 'next') {
     state.nextT -= dt;
     if (state.nextT <= 0) { state.mode = 'swing'; state.modeT = 0; spawnFloor(); }
@@ -566,7 +570,7 @@ function updateRun(dt) {
       state.mode = 'pullback'; state.modeT = 0; state.cam = { from: camPose('play'), t: 0 };
     }
   }
-  if (state.mode === 'pullback' && state.modeT > 3.0) { scene = 'results'; enz.reward = false; enz.rewardUsed = false; }
+  if (state.mode === 'pullback' && state.modeT > 3.0) scene = 'results';
   for (const p of state.popups) p.t += dt;
   state.popups = state.popups.filter(p => p.t < 1.6);
   for (const h of state.hatBreak) h.t += dt;
@@ -832,6 +836,7 @@ function drawRunHud() {
     const prev = prevMilestonePop();
     segBar(40, H - 58, W - 80, 20, (pop - prev) / (m.pop - prev), 'gold');
   } else { bigText('Every unlock is yours!', W / 2, H - 66, 26, 'gold'); }
+  if (state.mode === 'lastchance') drawLastChance();
   drawToast(250);
   // first floors: how to play, taught by doing
   if (state.drops < 2 && state.mode === 'swing') {
@@ -840,6 +845,19 @@ function drawRunHud() {
     goldIcon('hand', W / 2, H - 260 + Math.sin(state.t * 6) * 8, 48);
   }
 }
+function drawLastChance() {
+  dim(0.45);
+  const w = 620, x = W / 2 - w / 2, y = 470, left = Math.max(0, tune.lastChanceSeconds - state.modeT);
+  modal(x, y, w, 430, 'OUT OF HATS!');
+  inkText(`Your tower is ${state.floors.length} floors tall.`, W / 2, y + 74, 26);
+  inkText('One more hard hat and you keep building it.', W / 2, y + 112, 22, '#6a5a48');
+  goldIcon('hat', W / 2, y + 180, 70);
+  ctx.beginPath(); ctx.arc(W / 2, y + 180, 58, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left / tune.lastChanceSeconds); ctx.lineWidth = 8; ctx.strokeStyle = '#ffd84a'; ctx.stroke();
+  btn3d(x + 50, y + 252, w - 100, 84, '', 'green', 30, () => { if (enz.pending) return; enz.pending = 'hat'; enz.reward = false; enzPost('rewardShow'); });
+  adTag(x + w - 70, y + 260); bigText('WATCH AD: +1 HARD HAT', W / 2, y + 296, 30, '#fffaf0');
+  btn3d(x + 150, y + 350, w - 300, 58, 'TOP OUT NOW', 'blue', 24, () => { if (!enz.pending) topOut(); });
+}
+function adTag(x, y) { rr(x - 24, y - 15, 48, 30, 8); ctx.fillStyle = '#e03131'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke(); text('AD', x, y + 1, 18, '#fff', 'center', 'bold', 0); }
 function drawPause() {
   drawRunHud(); buttons = []; dim(0.45);
   button(0, 0, W, H, () => { scene = 'play'; });
@@ -927,8 +945,8 @@ function drawResults() {
   btn3d(x + 36, by, 256, 80, 'CITY', 'blue', 32, () => toCity());
   btn3d(x + w - 292, by, 256, 80, 'BUILD AGAIN', 'gold', 28, () => startRun());
   if (state.doubled) bigText('Residents doubled!', W / 2, y + h + 56, 30, '#9ff58a');
-  else if (enz.reward && state.res > 0) { // only inside the website, once it has an ad ready
-    btn3d(W / 2 - 280, y + h + 22, 560, 76, '', 'green', 26, () => { enz.reward = false; enzPost('rewardShow'); });
+  else if (enz.reward && state.res > 0 && !state.doubled) { // only inside the website, once it has an ad ready
+    btn3d(W / 2 - 280, y + h + 22, 560, 76, '', 'green', 26, () => { if (enz.pending) return; enz.pending = 'double'; enz.reward = false; enzPost('rewardShow'); });
     goldIcon('people', W / 2 - 230, y + h + 60, 36); bigText(`Watch an ad: double them (+${fmt(state.res)})`, W / 2 + 18, y + h + 60, 25, '#fffaf0');
   }
 }
@@ -1012,9 +1030,9 @@ function drawFigures() {
 
 // ---- Enz Arcade website (the game runs in its iframe): ad breaks, a reward ad, quiet during ads ----
 const HOST = window.parent !== window;
-const enz = { reward: false, rewardUsed: false, adPaused: false, wasMuted: false, unpause: false };
+const enz = { reward: false, pending: null, adPaused: false, wasMuted: false, unpause: false };
 function enzPost(type, extra) { if (HOST) window.parent.postMessage({ source: 'enz', type, ...extra }, '*'); }
-function enzScene() { if (scene === 'results') { enzPost('adBreak', { name: 'run-finished' }); enzPost('rewardCheck'); } }
+function enzScene() { enzPost('rewardCheck'); } // have a reward ready before it is needed
 addEventListener('message', e => {
   if (!HOST || e.source !== window.parent || !e.data || e.data.source !== 'enz') return;
   const t = e.data.type;
@@ -1025,8 +1043,11 @@ addEventListener('message', e => {
     enz.adPaused = false; setMuted(enz.wasMuted);
     if (enz.unpause && scene === 'pause') scene = 'play';
     enz.unpause = false;
-  } else if (t === 'rewardReady') enz.reward = !!e.data.ready && !state.doubled;
-  else if (t === 'rewardDone' && e.data.ok && !state.doubled && scene === 'results') {
+  } else if (t === 'rewardReady') enz.reward = !!e.data.ready;
+  else if (t === 'rewardDone') {
+    const kind = enz.pending; enz.pending = null; enz.reward = false; setTimeout(() => enzPost('rewardCheck'), 1500);
+    if (kind === 'hat' && state.mode === 'lastchance') { if (e.data.ok) extraHat(); else topOut(); return; }
+    if (!(kind === 'double' && e.data.ok && !state.doubled && scene === 'results')) return;
     state.doubled = true; save.pop += state.res; if (save.towers.length) save.towers[save.towers.length - 1].r += state.res;
     const before = save.pop - state.res; state.unlocks.push(...MILESTONES.filter(m => before < m.pop && save.pop >= m.pop));
     state.res *= 2; persist(); sfx('record');

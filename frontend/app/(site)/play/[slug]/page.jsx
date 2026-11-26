@@ -67,7 +67,6 @@ export default async function PlayPage({ params }) {
               frameUrl={gameFrameUrl(g.slug)}
               orientation={g.orientation}
               preroll={g.prerollAds}
-              midroll={g.midrollAds}
               plays={g.plays}
             />
             <aside className="info-panel" aria-label={`About playing ${g.title}`}>
