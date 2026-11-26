@@ -221,28 +221,31 @@
   {
     "id": "5e189190-3e59-47c1-8ba8-03127def9e57",
     "slug": "goal-golf",
-    "cover": "/uploads/goal-golf/cover-1795642207304-359184.jpg",
+    "cover": "/uploads/goal-golf/cover-1795684967073-f051fb.jpg",
     "screenshots": [
-      "/uploads/goal-golf/shot-1795642207306-7a61ba.jpg",
-      "/uploads/goal-golf/shot-1795642207307-def554.jpg",
-      "/uploads/goal-golf/shot-1795642207309-c8a572.jpg",
-      "/uploads/goal-golf/shot-1795642207310-c5f6b3.jpg",
-      "/uploads/goal-golf/shot-1795642207311-3a9f77.jpg"
+      "/uploads/goal-golf/shot-1795684967098-f5b7bc.jpg",
+      "/uploads/goal-golf/shot-1795684967101-a3156e.jpg",
+      "/uploads/goal-golf/shot-1795684967103-343681.jpg",
+      "/uploads/goal-golf/shot-1795684967105-1a5711.jpg",
+      "/uploads/goal-golf/shot-1795684967107-129f5d.jpg",
+      "/uploads/goal-golf/shot-1795684967109-82b353.jpg",
+      "/uploads/goal-golf/shot-1795684967111-d25891.jpg"
     ],
     "builds": [],
     "createdAt": "2026-11-25T21:30:07.304Z",
     "title": "Goal Golf",
     "genre": "Sports",
-    "shortDescription": "Mini golf with a football. Drag back, add bend, and curl your shot past walls, windmills and keepers into the net.",
-    "description": "Goal Golf is mini golf played with a football in a floodlit stadium. Every hole ends at a goal, and you have only a few kicks to get there.\n\nDrag back and let go to kick. Slide the bend bar to curl the ball, and watch the dotted line to see how it will swerve. Bank shots off the ad boards, time your strike between turning windmill sails, thread the training mannequins, steer clear of the mud and beat the keeper.\n\nThere are 12 holes, from a simple kick-off to the Cup Final with sliding boards, a windmill, mannequins and a keeper all at once. Finish under par for three stars. Stars unlock new balls, and your progress is saved in this browser with no login.",
-    "controls": "Drag back and release: kick\nBend bar: curve the ball\nArrows: aim and power\nQ / E: bend\nSpace: kick\nR: restart hole\nP: pause\nM: mute",
+    "shortDescription": "48 holes of football mini golf. Bend or chip the ball past keepers, traffic, windmills and portals across four worlds, then take on the Daily Hole.",
+    "description": "Goal Golf is mini golf played with a football. Every hole ends at a goal, and you get only one kick more than par.\n\nDrag back and let go to kick. Slide the bend bar to curl the ball, or switch to a chip and lift it over walls and defenders. The aim line only shows the start of the flight, so reading the bend is up to you.\n\nThere are 48 holes in four worlds. In the Stadium you learn to bend, chip and time your shot. The Street adds traffic, bumpers and ramps. Beach and Snow bring wind, sand and ice. In Space the gravity is low and portals move the ball. Each world ends with a boss keeper who reads your shot, so bend it late.\n\nEarn coins for goals and stars, then buy new balls, trails, goal celebrations and helpers such as Full Aim and Undo. Come back for the Daily Hole and a free chest every day. Your progress is saved in this browser with no login.",
+    "controls": "Drag back and release: kick\nBend bar: curve the ball\nGround / Chip button or C\nArrows: aim and power\nQ / E: bend\nSpace: kick\nX: Full Aim, Z: Undo\nR: restart, P: pause, M: mute",
     "tags": [
       "football",
       "soccer",
       "mini golf",
       "3d",
       "physics",
-      "sports"
+      "sports",
+      "daily challenge"
     ],
     "orientation": "landscape",
     "status": "published",
@@ -252,6 +255,6 @@
     "seoTitle": "",
     "seoDescription": "",
     "engine": "html5",
-    "updatedAt": "2026-11-25T21:30:07.304Z"
+    "updatedAt": "2026-11-26T09:22:46.912Z"
   }
 ]

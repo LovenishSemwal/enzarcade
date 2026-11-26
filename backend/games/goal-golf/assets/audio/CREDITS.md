@@ -13,3 +13,6 @@ no attribution required (credits given anyway). Trimmed, faded, made mono and le
 | whistle, fail | Interface Sounds `confirmation_002`, `error_004` (as shipped in Stunt Circuit) | Kenney |
 | music-play | Happy Adventure (Loop), https://opengameart.org/content/happy-adventure-loop | TinyWorlds |
 | music-menu | Funky Menu Loop, https://opengameart.org/content/funky-menu-loop | iamoneabe |
+| bumper, portal, land, coin, buy | Interface, Sci-fi and Impact Sounds, https://kenney.nl | Kenney |
+| music-street, music-beach, music-snow | Electro Swing type (G_P), Sunny City (MintoDog), Party and Gameover loop (gilzoide), opengameart.org, CC0 | as listed |
+| music-space | 12 indie game music loops, https://opengameart.org/content/12-music-loops | OpenGameArt pack |
