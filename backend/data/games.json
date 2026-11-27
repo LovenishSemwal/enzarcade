@@ -439,5 +439,40 @@
     "seoDescription": "",
     "engine": "html5",
     "updatedAt": "2026-11-26T20:38:58.074Z"
+  },
+  {
+    "id": "66d314d8-784a-4c1d-8461-6a0ba118c62f",
+    "slug": "supermarket-tycoon",
+    "cover": "/uploads/supermarket-tycoon/cover-1795776044594-aeb4a3.jpg",
+    "screenshots": [
+      "/uploads/supermarket-tycoon/shot-1795776044600-6f1f01.jpg",
+      "/uploads/supermarket-tycoon/shot-1795776044604-90a49d.jpg",
+      "/uploads/supermarket-tycoon/shot-1795776044607-660fbc.jpg",
+      "/uploads/supermarket-tycoon/shot-1795776044611-c09185.jpg"
+    ],
+    "builds": [],
+    "createdAt": "2026-11-27T10:40:44.591Z",
+    "title": "Supermarket Tycoon",
+    "genre": "Simulation",
+    "shortDescription": "Grow a tiny corner shop into a busy supermarket. Stock shelves, serve customers, hire staff and unlock new departments.",
+    "description": "Start with two shelves, a drinks fridge and one checkout. Keep the shelves stocked, serve customers at the till and spend your coins on more shelves, upgrades and staff.\n\nHire cashiers, stockers and cleaners so the store runs itself, knock down the walls to expand, open Fruit & Veg, Frozen and Bakery departments and decorate with plants, balloons, trees and a fountain. When your supermarket is fully grown, open a brand-new store with a permanent income bonus.",
+    "controls": "Click or tap: serve customers, restock shelves, clean spills\nDrag: move the camera\nScroll or pinch: zoom",
+    "tags": [
+      "tycoon",
+      "idle",
+      "management",
+      "shop",
+      "3d",
+      "casual"
+    ],
+    "orientation": "landscape",
+    "status": "published",
+    "featured": false,
+    "prerollAds": true,
+    "midrollAds": true,
+    "seoTitle": "",
+    "seoDescription": "",
+    "engine": "html5",
+    "updatedAt": "2026-11-27T11:19:48.068Z"
   }
 ]
